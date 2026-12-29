@@ -4,6 +4,7 @@ Each public function returns [[date, value], ...], oldest first. Quarterly, mont
 figures are dated at the end of the period they cover. Downloads that several series share happen once per run.
 """
 import calendar, csv, datetime, functools, io, json, os, time, urllib.error, urllib.parse, urllib.request, zipfile
+import xml.etree.ElementTree as ET
 
 import xlrd  # the Treasury and the EIA publish some series only as old-style Excel files
 
@@ -186,7 +187,7 @@ def public_debt_pct_gdp():
 @functools.cache
 def _nipa(frequency):
     """{series code: {(year, period): value}} for the few codes used here. The files hold every BEA series."""
-    wanted = {"A191RC", "A055RC", "DPCCRG"}
+    wanted = {"A191RC", "A191RO", "A055RC", "A455RC", "A466RC", "DPCCRG"}
     series = {code: {} for code in wanted}
     text = get(f"https://apps.bea.gov/national/Release/TXT/NipaData{frequency}.txt").decode()
     for code, period, value in csv.reader(io.StringIO(text)):
@@ -204,6 +205,28 @@ def _gdp():
 def corporate_profits():
     """$ trillions, annualized."""
     return recent((quarter_end(*k), round(v / 1e6, 4)) for k, v in _nipa("Q")["A055RC"].items())
+
+
+def real_gdp_growth():
+    """Percent change from the same quarter a year earlier, as BEA publishes it."""
+    return recent((quarter_end(*k), v) for k, v in _nipa("Q")["A191RO"].items())
+
+
+def profit_margin():
+    """After-tax profits of nonfinancial corporations as a share of their gross value added."""
+    value_added = _nipa("Q")["A455RC"]
+    return recent((quarter_end(*k), round(v / value_added[k] * 100, 2))
+                  for k, v in _nipa("Q")["A466RC"].items() if k in value_added)
+
+
+def _over_four_quarters(quarters):
+    """{(year, quarter): average of it and the three before}. For annualized figures that is the 12-month total."""
+    result = {}
+    for year, quarter in quarters:
+        keys = [((year * 4 + quarter - 1 - back) // 4, (quarter - 1 - back) % 4 + 1) for back in range(4)]
+        if all(k in quarters for k in keys):
+            result[year, quarter] = sum(quarters[k] for k in keys) / 4
+    return result
 
 
 def core_pce_inflation():
@@ -261,13 +284,80 @@ def term_premium_10y():
     return recent(points)
 
 
+@functools.cache
+def _z1_archive():
+    return zipfile.ZipFile(io.BytesIO(get("https://www.federalreserve.gov/releases/z1/current/z1_csv_files.zip")))
+
+
+def _z1(table, code):
+    """{(year, quarter): value in $ millions}. Dates in the files look like 2026:Q3."""
+    with _z1_archive().open(f"csv/{table}.csv") as f:
+        return {(int(r["date"][:4]), int(r["date"][-1])): float(r[code])
+                for r in csv.DictReader(io.TextIOWrapper(f)) if r[code] not in ("", "ND", "NA")}
+
+
+def _equity_value():
+    return _z1("S11_1_b", "LM103164105.Q")
+
+
 def equity_market_value():
     """Nonfinancial corporate equities at market value, end of quarter, $ trillions."""
-    archive = zipfile.ZipFile(io.BytesIO(get("https://www.federalreserve.gov/releases/z1/current/z1_csv_files.zip")))
-    rows = csv.DictReader(io.TextIOWrapper(archive.open("csv/S11_1_b.csv")))
-    # Dates look like 2026:Q3 and values are $ millions.
-    return recent((quarter_end(int(r["date"][:4]), int(r["date"][-1])), round(float(r["LM103164105.Q"]) / 1e6, 4))
-                  for r in rows if r["LM103164105.Q"] not in ("", "ND", "NA"))
+    return recent((quarter_end(*k), round(v / 1e6, 4)) for k, v in _equity_value().items())
+
+
+# The ratios below compare that market value with the after-tax profits of the same companies, nonfinancial
+# corporations (A466RC), and not with the all-corporation profits (A055RC) charted on their own.
+
+def _price_and_profits():
+    """{(year, quarter): (market value, profits over the past four quarters)}, both $ millions."""
+    profits = _over_four_quarters(_nipa("Q")["A466RC"])
+    return {k: (v, profits[k]) for k, v in _equity_value().items() if k in profits}
+
+
+def price_to_profits():
+    return recent((quarter_end(*k), round(value / profits, 2)) for k, (value, profits) in _price_and_profits().items())
+
+
+def earnings_yield_gap():
+    """Profits as a percentage of market value, minus the 10-year real yield on the quarter's last trading day."""
+    real = {}
+    for d, v in real_10y():
+        year, month = int(d[:4]), int(d[5:7])
+        real[year, (month + 2) // 3] = v
+    return recent((quarter_end(*k), round(profits / value * 100 - real[k], 2))
+                  for k, (value, profits) in _price_and_profits().items() if k in real)
+
+
+def market_value_to_gdp():
+    gdp = _gdp()
+    return recent((quarter_end(*k), round(v * 1e6 / gdp[quarter_end(*k)] * 100, 1))
+                  for k, v in _equity_value().items() if quarter_end(*k) in gdp)
+
+
+def net_buybacks():
+    """Shares nonfinancial corporations retired minus shares issued, past four quarters, $ billions.
+    The Fed publishes net issuance at an annual rate, so the sign is flipped."""
+    issuance = _over_four_quarters(_z1("F51_1_t", "FA103164105.Q"))
+    return recent((quarter_end(*k), round(-v / 1e3, 1)) for k, v in issuance.items())
+
+
+def fed_balance_sheet():
+    """Total assets of the Federal Reserve Banks each Wednesday, $ trillions. The file is large, so it is read as a stream."""
+    archive = zipfile.ZipFile(io.BytesIO(get("https://www.federalreserve.gov/releases/h41/data/FRB_h41_xml.zip")))
+    points, inside = [], False
+    with archive.open("H41_data.xml") as f:
+        for event, node in ET.iterparse(f, ("start", "end")):
+            tag = node.tag.rpartition("}")[2]
+            if tag == "Series":
+                if event == "start":
+                    inside = node.get("SERIES_NAME") == "RESPPMA_N.WW"
+                elif inside:
+                    break
+                else:
+                    node.clear()
+            elif inside and tag == "Obs" and event == "end" and node.get("OBS_STATUS") == "A":
+                points.append([node.get("TIME_PERIOD"), round(float(node.get("OBS_VALUE")) / 1e6, 4)])
+    return recent(points)
 
 
 # Energy Information Administration

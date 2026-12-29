@@ -95,6 +95,36 @@ GUIDES = {
     "CP": ("percent",
            "What US corporations earned after tax in the quarter, shown at a yearly pace.",
            "Profits are the main long-run support for stock prices. Stocks rising while profits stall means valuations are doing the work."),
+    "PRICE_TO_PROFITS": ("percent",
+                         "The market value of nonfinancial companies divided by their after-tax profits over the past year, "
+                         "like a P/E ratio for the whole market.",
+                         "Higher means investors pay more for each dollar of profit. Compare it with its own past and not with an S&P 500 "
+                         "P/E: these profits leave out what companies earn through overseas units, so the level runs high."),
+    "EARNINGS_YIELD_GAP": ("points",
+                           "A year of nonfinancial companies' after-tax profits as a percentage of their market value, minus the "
+                           "10-year real yield.",
+                           "It shows roughly how much more stocks earn than inflation-protected bonds. A small or negative gap means "
+                           "stocks offer little extra for their risk. The direction says more than the level."),
+    "VALUE_TO_GDP": ("points",
+                     "The market value of nonfinancial companies as a share of the US economy, often called the Buffett indicator.",
+                     "Higher means stocks are expensive for the size of the economy. It can stay high for years, because large "
+                     "companies also earn abroad, so it is a poor guide to timing."),
+    "PROFIT_MARGIN": ("points",
+                      "How much of the value that nonfinancial companies produce in the US is left as profit after tax.",
+                      "Rising margins lift profits even when sales are slow. High margins can be squeezed by wages, interest costs or "
+                      "taxes, which would weigh on stocks."),
+    "REAL_GDP": ("points",
+                 "How much more the US economy produced than in the same quarter a year earlier, after inflation.",
+                 "Faster growth supports company sales and profits. Very fast growth can also bring higher interest rates, which work "
+                 "against stocks."),
+    "NET_BUYBACKS": ("amount",
+                     "Shares that nonfinancial companies bought back or retired in takeovers, minus new shares they sold, over the past year.",
+                     "Positive means companies are shrinking the supply of shares, which supports prices. Negative means they "
+                     "are selling more stock than they retire, as in busy periods for new listings."),
+    "FED_ASSETS": ("percent",
+                   "Everything the Federal Reserve owns, mostly Treasury and mortgage bonds.",
+                   "When it grows, the Fed is adding money to the financial system, which tends to help stocks. When it shrinks, "
+                   "that support fades. The link is loose, so treat it as background."),
     "FXUSDCAD": ("percent",
                  "How many Canadian dollars one US dollar buys.",
                  "Up means the US dollar is getting stronger and the Canadian dollar weaker. It often follows the interest rate gaps "
