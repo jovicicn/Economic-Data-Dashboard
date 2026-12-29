@@ -215,6 +215,118 @@ GUIDES = {
                          "How far USD/CAD is above or below its average of the past 200 trading days.",
                          "Above zero, the US dollar is in a rising trend against the Canadian dollar. A cross through zero suggests the "
                          "trend is changing. A very large gap often shrinks."),
+    "GOLD": ("percent",
+             "What an ounce of gold costs, averaged over the month.",
+             "Gold pays no interest, so it tends to rise when real yields or the dollar fall, and when investors want safety. "
+             "Central bank buying can lift it even when yields are high."),
+    "SILVER": ("percent",
+               "What an ounce of silver costs, averaged over the month. About half of demand is industrial, including solar panels.",
+               "It usually follows gold but swings more, and it also reacts to factory demand."),
+    "OIL_WTI": ("percent",
+                "The market price of West Texas Intermediate, the main US crude oil, averaged over the month.",
+                "Higher prices usually mean strong demand or tight supply, and they feed into inflation. The oil chart in the "
+                "10-year and USD/CAD views is what US producers were paid. The two are usually close, but can be several dollars "
+                "apart when prices move fast, and that one comes out later."),
+    "wheat/OIL_WTI": ("percent",
+                      "The market price of the main US crude oil. Farms use fuel for tractors, drying and transport.",
+                      "Dearer oil raises the cost of growing and shipping grain. It also lifts demand for corn-based fuel, which "
+                      "competes with wheat for land."),
+    "COPPER": ("percent",
+               "What a metric ton of copper costs, averaged over the month. It goes into wiring, buildings, cars and power grids.",
+               "It is often read as a gauge of world growth, above all in China, the largest buyer. Mine problems and tariffs can "
+               "also move it, so a rise is not always good news."),
+    "silver/COPPER": ("percent",
+                      "What a metric ton of copper costs. It stands in here for industrial demand, which silver also depends on.",
+                      "Silver rising along with copper points to factory demand. Silver rising with gold alone points to demand for safety."),
+    "URANIUM": ("percent",
+                "The price of a pound of uranium concentrate, the raw material for nuclear fuel, as reported by the IMF.",
+                "Few deals happen at the market price, so it can sit still and then jump. Most fuel is bought years ahead, so "
+                "higher prices reach power plants slowly."),
+    "NATURAL_GAS": ("percent",
+                    "The price of natural gas at Henry Hub in Louisiana, the US benchmark, averaged over the month.",
+                    "Weather drives it, through heating in winter and cooling in summer. It feeds into power bills and fertilizer "
+                    "costs. Short spikes are common and often fade."),
+    "uranium/NATURAL_GAS": ("percent",
+                            "The US benchmark price of natural gas, the main fuel that nuclear power competes with.",
+                            "Expensive gas makes nuclear power more attractive, which supports uranium demand over time. The month to "
+                            "month link is weak."),
+    "WHEAT": ("percent",
+              "The export price of US hard red winter wheat, the main bread wheat, averaged over the month.",
+              "It reacts to harvests, weather and exports from the Black Sea region. Rises reach food prices months later, and hit "
+              "poorer importing countries hardest."),
+    "DOLLAR": ("percent",
+               "The value of the US dollar against the currencies of America's main trading partners.",
+               "Commodities are priced in dollars, so a stronger dollar makes them dearer for everyone else and tends to push "
+               "prices down. A weaker one tends to lift them."),
+    "gold/DFII10": ("points",
+                    "The return on 10-year US government bonds after inflation. It is what you give up by holding gold, which pays nothing.",
+                    "Gold has tended to fall when it rises and climb when it falls. When both rise together, something else is at "
+                    "work, such as central bank buying or worry about debt."),
+    "silver/DFII10": ("points",
+                      "The return on 10-year US government bonds after inflation. It is what you give up by holding silver, which pays nothing.",
+                      "A higher real yield tends to weigh on silver, as it does on gold, though factory demand can outweigh it."),
+    "gold/T10YIE": ("points",
+                    "The average inflation rate that bond prices imply for the next 10 years.",
+                    "Gold is often bought as protection against inflation, so a rise tends to help it, mostly when interest rates "
+                    "do not rise as much."),
+    "gold/DFEDTARU": ("points",
+                      "The top of the range the Federal Reserve sets for overnight lending between banks.",
+                      "Cuts make cash less rewarding and tend to help gold. Markets usually move before the decision."),
+    "GOLD_SILVER": ("percent",
+                    "How many ounces of silver one ounce of gold buys.",
+                    "A high ratio means silver is cheap compared with gold, which is common when investors are nervous. It tends to "
+                    "fall when growth picks up. It can stay high for years."),
+    "OIL_BRENT": ("percent",
+                  "The market price of Brent, the crude oil from the North Sea that most world trade is priced from.",
+                  "It usually costs a few dollars more than WTI. A wider gap points to supply trouble outside the US or plenty of "
+                  "oil inside it."),
+    "CRUDE_STOCKS": ("percent",
+                     "Crude oil that US companies hold in storage, without the government's emergency reserve.",
+                     "Falling stocks mean demand is outrunning supply, which tends to lift prices. There is a yearly pattern, so "
+                     "compare with the same time last year."),
+    "CRUDE_OUTPUT": ("percent",
+                     "How much crude oil the US, the world's largest producer, pumps each day. Weekly figures are estimates.",
+                     "Rising output adds supply and tends to hold prices down. Producers react to prices with a delay of several months."),
+    "oil/REAL_GDP": ("points",
+                     "How much more the US economy produced than in the same quarter a year earlier, after inflation.",
+                     "Faster growth means more driving, flying and shipping, which supports oil demand."),
+    "COPPER_GOLD": ("percent",
+                    "How many ounces of gold one metric ton of copper buys.",
+                    "Rising means investors favor growth over safety. It has often moved with the 10-year Treasury yield, so a gap "
+                    "between the two is worth a look."),
+    "copper/PERMITS": ("percent",
+                       "How many new homes US builders got permission to start, shown at a yearly pace.",
+                       "Homes use a lot of copper in wiring and pipes, so more permits point to more demand later. The US is only a "
+                       "small part of world demand."),
+    "copper/CORE_ORDERS": ("percent",
+                           "New US orders for business equipment, leaving out defense and aircraft.",
+                           "Machinery and electrical equipment contain copper, so rising orders point to stronger demand."),
+    "URANIUM_PAID": ("percent",
+                     "What US nuclear plants paid on average for the uranium delivered that year, mostly under long-term contracts.",
+                     "It follows the market price with a delay of years. A market price well above it suggests fuel costs still "
+                     "have further to rise."),
+    "GAS_STORAGE": ("points",
+                    "How far US gas in storage is above or below the average for the same week of the past five years.",
+                    "Above zero, there is more gas than usual, which tends to push prices down. Below zero, supply is tight, and a "
+                    "cold spell can send prices up fast."),
+    "GAS_OUTPUT": ("percent",
+                   "How much natural gas the US produces a day, after liquids are taken out.",
+                   "Growing output tends to keep prices low. Part of it comes along with oil drilling, so it can rise even when "
+                   "gas is cheap. This figure comes out about two months late."),
+    "LNG_EXPORTS": ("percent",
+                    "How much gas the US ships abroad a day as liquid.",
+                    "More exports leave less gas at home and tie US prices more closely to those in Europe and Asia. This figure "
+                    "comes out about two months late."),
+    "GAS_EUROPE": ("percent",
+                   "The benchmark price of natural gas in Europe, set in the Netherlands.",
+                   "It is normally well above the US price. A wide gap makes US exports more profitable, up to what the export "
+                   "terminals can handle."),
+    "CORN": ("percent",
+             "The export price of US corn. Corn and wheat compete for farmland and as animal feed.",
+             "The two tend to move together. Expensive corn pushes farmers and feed buyers toward wheat, which lifts its price."),
+    "UREA": ("percent",
+             "The price of urea, the most widely used nitrogen fertilizer. It is made mostly from natural gas.",
+             "A jump raises the cost of growing wheat. Farmers may use less, which can cut the next harvest and lift prices later."),
 }
 
 
