@@ -25,7 +25,7 @@ jobs:
       - run: python fetch_data.py
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-      - run: mkdir site && cp index.html data.json site/
+      - run: mkdir site && cp index.html charts.js charts.css data.json site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
