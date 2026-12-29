@@ -1,0 +1,37 @@
+/* Styles for charts.js. Uses --bg, --fg, --line and --rule from the page. */
+:root{--overlay:#c8501a;--muted:#506373}
+@media(prefers-color-scheme:dark){:root{--overlay:#e76624;--muted:#9db0bf}}
+.chart-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:14px 0 20px}
+.chart-controls[hidden]{display:none}
+.chart-presets{display:flex;gap:4px}
+.chart-controls button,.chart-controls input,.chart-overlay select{font:inherit;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:5px 10px;min-height:34px;box-sizing:border-box}
+.chart-controls button{cursor:pointer}
+.chart-controls button:hover{border-color:var(--line)}
+.chart-controls button[aria-pressed=true]{background:var(--line);border-color:var(--line);color:var(--bg)}
+.chart-dates{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+.chart-controls :focus-visible,.chart-overlay select:focus-visible,.chart-plot:focus-visible{outline:2px solid var(--line);outline-offset:2px}
+.chart-error{flex-basis:100%;margin:0;font-size:14px}
+.chart-error:empty{display:none}
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+.chart-grid section{border-top:1px solid var(--rule);padding-top:10px;min-width:0}
+.chart-grid section:first-child{grid-column:1/-1}
+.chart-grid h2{font-size:1.05rem;margin:0}
+.chart-grid p{margin:4px 0}
+.chart-overlay{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:8px 0;font-size:14px}
+.chart-overlay select{max-width:100%}
+.chart-legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}
+.chart-legend:empty,.chart-grid .chart-note:empty{display:none}
+.chart-grid .chart-note{font-size:13px;color:var(--muted)}
+.chart-key{display:inline-block;width:16px;height:0;border-top:3px solid var(--line);vertical-align:middle;margin-right:6px}
+.chart-key.overlay{border-color:var(--overlay)}
+.chart-plot{position:relative;touch-action:pan-y;cursor:crosshair}
+.chart-plot svg{display:block;width:100%;font-size:12px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.chart-plot .grid{stroke:var(--rule);stroke-width:1}
+.chart-plot .cross{stroke:var(--muted);stroke-width:1}
+.chart-plot .line{fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round}
+.chart-plot .line.overlay{stroke:var(--overlay)}
+.chart-plot .dot{fill:var(--line);stroke:var(--bg);stroke-width:2}
+.chart-plot .dot.overlay{fill:var(--overlay)}
+.chart-tip{position:absolute;top:4px;left:0;max-width:240px;box-sizing:border-box;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:6px 10px;font-size:13px;line-height:1.4;box-shadow:0 2px 8px #0003}
+.chart-tip div+div{margin-top:3px}
+.chart-tip span{color:var(--muted)}
