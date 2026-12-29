@@ -142,6 +142,9 @@ INDICATORS = [
 ]
 
 
+DECIMALS = {"FXUSDCAD": 4, "PAYROLLS_ACCEL": 0}  # the page shows 2 decimals unless a series is listed here
+
+
 # The commodities view: one page with every price, then a page for each commodity with what helps explain it.
 # "group" puts a page in the second row of links, under the view with that id.
 WB = "World Bank"
@@ -215,8 +218,7 @@ INDICATORS += [
     ]},
 ]
 
-
-DECIMALS = {"FXUSDCAD": 4, "PAYROLLS_ACCEL": 0, "GOLD": 0, "COPPER": 0, "GOLD_SILVER": 1, "CRUDE_STOCKS": 1}  # the page shows 2 decimals unless a series is listed here
+DECIMALS.update({"GOLD": 0, "COPPER": 0, "GOLD_SILVER": 1, "CRUDE_STOCKS": 1})
 
 
 def get_json(url):
