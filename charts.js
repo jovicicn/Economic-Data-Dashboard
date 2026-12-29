@@ -5,7 +5,8 @@
  *
  * series: [{id, title, suffix, source, decimals, points: [["YYYY-MM-DD", number], ...]}, ...]
  * with the headline indicator first and its drivers after it. "decimals" is
- * optional (default 2). A series that could not be fetched has no points. The
+ * optional (default 2), and so are "about", "reading" and "change", which are
+ * described in guides.py. A series that could not be fetched has no points. The
  * date range is kept between calls, and so is the overlay if the new list has
  * that driver.
  */
@@ -41,6 +42,51 @@ function createCharts(root) {
     let lo = 0, hi = data.length;
     while (lo < hi) { const m = (lo + hi) >> 1; if (data[m].t <= t) lo = m + 1; else hi = m; }
     return data[lo - 1];
+  }
+  const signed = (n, digits, unit) => {
+    const size = Math.abs(n).toLocaleString("en-US", {minimumFractionDigits: digits, maximumFractionDigits: digits});
+    if (!/[1-9]/.test(size)) return "No change";
+    return `${n > 0 ? "▲ +" : "▼ \u2212"}${size}${unit}`;
+  };
+  function addMonths(t, n) {  // keeps to the end of the month if that day does not exist
+    const d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth() + n;
+    return Date.UTC(y, m, Math.min(d.getUTCDate(), new Date(Date.UTC(y, m + 1, 0)).getUTCDate()));
+  }
+  function monthsApart(data) {  // typical spacing: 0 daily, 1 monthly, 3 quarterly, 12 yearly
+    const gaps = data.slice(1).map((d, i) => d.t - data[i].t).sort((a, b) => a - b);
+    return gaps.length ? Math.round(gaps[gaps.length >> 1] / 2629800000) : 0;
+  }
+  // The observation n months before "last", or undefined if there is none close enough to compare with.
+  function monthsBefore(s, last, n) {
+    const t = addMonths(last.t, -n);
+    if (!s.every) {
+      const d = latestAt(s.data, t);
+      return d && t - d.t <= 10 * 864e5 ? d : undefined;
+    }
+    return s.data.find(d => iso(d.t).slice(0, 7) === iso(t).slice(0, 7));
+  }
+  function trend(s, main, last) {  // [[label, text], ...]
+    const kind = s.change;
+    if (!kind || !last) return [];
+    const since = main.length > 1 && `since ${MONTHS[new Date(main[0].t).getUTCMonth()]} ${new Date(main[0].t).getUTCFullYear()}`;
+    const mean = data => value(Math.round(data.reduce((a, d) => a + d.v, 0) / data.length), s);
+    if (kind === "average") {
+      const rows = [3, 6, 12].map(n => {
+        const data = s.data.filter(d => d.t <= last.t && iso(d.t).slice(0, 7) > iso(addMonths(last.t, -n)).slice(0, 7));
+        return [`${n}-mo average`, data.length === n ? mean(data) : "n/a"];
+      });
+      return since ? [...rows, ["Average " + since, mean(main)]] : rows;
+    }
+    const change = from => {
+      if (!from) return "n/a";
+      if (kind === "percent") return signed((last.v / from.v - 1) * 100, 1, "%");
+      return kind === "amount" ? signed(last.v - from.v, 2, s.suffix) : signed(last.v - from.v, 2, " pp");
+    };
+    const periods = s.every >= 12 ? [["1 year", 12], ["3 years", 36]]
+      : s.every >= 3 ? [["1 quarter", 3], ["1 year", 12], ["3 years", 36]]
+      : [["1 month", 1], ["3 months", 3], ["1 year", 12]];
+    const rows = periods.map(([label, n]) => [label, change(monthsBefore(s, last, n))]);
+    return since ? [...rows, [since.replace("s", "S"), change(main[0])]] : rows;
   }
   function nearest(data, t) {
     const before = latestAt(data, t);
@@ -79,11 +125,7 @@ function createCharts(root) {
       range = {months: null};
     }
     if (range.months == null) return {...bounds};
-    const d = new Date(bounds.to), dayOfMonth = d.getUTCDate();
-    d.setUTCDate(1);
-    d.setUTCMonth(d.getUTCMonth() - range.months);
-    d.setUTCDate(Math.min(dayOfMonth, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
-    return {from: Math.max(d.getTime(), bounds.from), to: bounds.to};
+    return {from: Math.max(addMonths(bounds.to, -range.months), bounds.from), to: bounds.to};
   }
 
   const controls = el("div", "chart-controls"), presets = el("div", "chart-presets");
@@ -130,12 +172,21 @@ function createCharts(root) {
 
   // ---------- one card per series ----------
   function makeCard(s, isHeadline, drivers) {
-    const card = {s, isHeadline, node: el("section"), latest: el("p"), plot: el("div", "chart-plot")};
+    const card = {s, isHeadline, node: el("section"), latest: el("p", "chart-latest"), stats: el("dl", "chart-stats"), plot: el("div", "chart-plot")};
     card.node.append(el("h2", "", s.title), card.latest);
+    const guide = el("div", "chart-guide");
+    for (const [label, text] of [["What it is", s.about], ["How to read it", s.reading]]) {
+      if (!text) continue;
+      const p = el("p");
+      p.append(el("b", "", label + ": "), text);
+      guide.append(p);
+    }
     if (!s.data.length) {
       card.latest.textContent = `Not available: the latest update could not fetch this series (${s.source}).`;
+      card.node.append(guide);
       return card;
     }
+    if (s.change) card.node.append(card.stats);
     if (isHeadline && drivers.length) {
       const label = el("label", "chart-overlay", "Overlay a driver "), select = el("select");
       select.append(new Option("None", ""), ...drivers.map(d => new Option(d.title, d.id)));
@@ -146,7 +197,7 @@ function createCharts(root) {
       card.note = el("p", "chart-note");
       card.node.append(label, card.legend, card.note);
     }
-    card.node.append(card.plot);
+    card.node.append(card.plot, guide);
     card.plot.tabIndex = 0;
     card.plot.setAttribute("role", "group");
     card.plot.setAttribute("aria-label", `${s.title} over time. Use the left and right arrow keys to read values.`);
@@ -175,6 +226,11 @@ function createCharts(root) {
     const last = latestAt(s.data, to);
     card.latest.replaceChildren(el("b", "", last ? value(last.v, s) : "No data"),
       ` ${last ? "as of " + iso(last.t) : "by " + iso(to)} (${s.source})`);
+    card.stats.replaceChildren(...trend(s, main, last).map(([label, text]) => {
+      const item = el("div");
+      item.append(el("dt", "", label), el("dd", "", text));
+      return item;
+    }));
 
     if (driver && !other.length) {
       note = `${driver.title} has no observations in this date range.`;
@@ -225,9 +281,11 @@ function createCharts(root) {
     const [lo, hi] = extent(lines.flatMap(l => l.data.map(d => ({v: l.scale(d.v)}))));
     const ticks = yTicks(lo, hi, card.isHeadline ? 5 : 3);
     const tickText = n => standardized ? `${n > 0 ? "+" : ""}${n} SD` : value(n, s);
-    const left = 10 + 7 * Math.max(...ticks.map(n => tickText(n).length)), right = W - 26, top = 10, bottom = H - 26;
+    const left = 14 + 7.5 * Math.max(...ticks.map(n => tickText(n).length)), bottom = H - 26;
+    const endText = value(main[main.length - 1].v, s), right = W - 16 - 7.5 * endText.length, top = 24;
     const x = t => left + (t - from) / (to - from) * (right - left);
-    const y = v => bottom - (v - ticks[0]) / (ticks[ticks.length - 1] - ticks[0]) * (bottom - top);
+    const base = bottom - 14;  // leaves room for the low label above the dates
+    const y = v => base - (v - ticks[0]) / (ticks[ticks.length - 1] - ticks[0]) * (base - top);
     for (const n of ticks) {
       svgEl(svg, "line", {class: "grid", x1: left, x2: right, y1: y(n), y2: y(n)});
       svgEl(svg, "text", {x: left - 8, y: y(n) + 4, "text-anchor": "end"}, tickText(n));
@@ -240,6 +298,27 @@ function createCharts(root) {
       svgEl(svg, "path", {class: "line" + l.cls, d: "M" + l.data.map(d => `${x(d.t).toFixed(1)} ${y(l.scale(d.v)).toFixed(1)}`).join("L")});
       const end = l.data[l.data.length - 1];
       svgEl(svg, "circle", {class: "dot" + l.cls, cx: x(end.t), cy: y(l.scale(end.v)), r: 4});
+    }
+
+    // ---------- values on the chart: latest, high and low of the main line ----------
+    const spots = [];
+    const label = (text, px, py, anchor) => {
+      const w = text.length * 7, x0 = anchor === "start" ? px : px - w / 2;
+      // Leave a label out if it would sit on another one.
+      if (spots.some(b => x0 < b.x1 && x0 + w > b.x0 && Math.abs(py - b.y) < 14)) return;
+      spots.push({x0, x1: x0 + w, y: py});
+      svgEl(svg, "text", {class: "mark", x: px, y: py, "text-anchor": anchor}, text);
+    };
+    const endPoint = main[main.length - 1];
+    label(endText, x(endPoint.t) + 8, y(lines[0].scale(endPoint.v)) + 4, "start");
+    const [low, high] = extent(main);
+    // With a second line drawn, high and low labels could be read as belonging to either.
+    if (lines.length === 1 && low !== high) {
+      for (const [name, v, dy] of [["High", high, -9], ["Low", low, 17]]) {
+        const d = main.findLast(p => p.v === v), text = `${name} ${value(v, s)}`, half = text.length * 3.5;
+        if (d !== endPoint) svgEl(svg, "circle", {class: "dot", cx: x(d.t), cy: y(v), r: 3});
+        label(text, Math.min(Math.max(x(d.t), left + half), right - half), y(v) + dy, "middle");
+      }
     }
 
     // ---------- hover, touch and keyboard readout ----------
@@ -292,6 +371,7 @@ function createCharts(root) {
   return {
     show(series) {
       const parsed = series.map(s => ({...s, data: s.points.map(([d, v]) => ({t: Date.parse(d), v}))}));
+      for (const s of parsed) s.every = monthsApart(s.data);
       const all = parsed.flatMap(s => s.data.map(d => d.t));
       bounds = all.length ? {from: all.reduce((a, b) => Math.min(a, b)), to: all.reduce((a, b) => Math.max(a, b))} : null;
       const drivers = parsed.slice(1).filter(s => s.data.length);

@@ -1,6 +1,7 @@
 import csv, datetime, io, json, sys, time, urllib.error, urllib.parse, urllib.request
 
 import agencies
+from guides import guide
 
 START = agencies.START
 
@@ -33,6 +34,7 @@ WTI = ("WTI_FIRST_PURCHASE", "WTI oil, price paid to US producers, $ per barrel 
 
 # One entry per dashboard view. The first series is the headline chart, the rest are its drivers.
 # (series id, chart title, suffix, source label, fetcher)
+# Give each new series an entry in guides.py too.
 INDICATORS = [
     {"id": "us10y", "name": "US 10-year yield", "title": "US 10-year yield drivers", "series": [
         ("DGS10", "10-year Treasury yield (target)", "%", "US Treasury", agency(US10)),
@@ -139,7 +141,7 @@ def main():
     for ind in INDICATORS:
         series = []
         for sid, title, suffix, source, fetch in ind["series"]:
-            entry = {"id": sid, "title": title, "suffix": suffix, "source": source, "points": []}
+            entry = {"id": sid, "title": title, "suffix": suffix, "source": source, **guide(ind["id"], sid), "points": []}
             if sid in DECIMALS:
                 entry["decimals"] = DECIMALS[sid]
             try:

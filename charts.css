@@ -35,3 +35,10 @@
 .chart-tip{position:absolute;top:4px;left:0;max-width:240px;box-sizing:border-box;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:6px 10px;font-size:13px;line-height:1.4;box-shadow:0 2px 8px #0003}
 .chart-tip div+div{margin-top:3px}
 .chart-tip span{color:var(--muted)}
+.chart-latest b{font-size:1.5rem;font-weight:600}
+.chart-stats{display:flex;flex-wrap:wrap;gap:6px 22px;margin:4px 0 8px}
+.chart-stats dt{font-size:12px;color:var(--muted)}
+.chart-stats dd{margin:0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chart-plot .mark{fill:var(--fg);font-weight:600;stroke:var(--bg);stroke-width:3;stroke-linejoin:round;paint-order:stroke}
+.chart-guide{font-size:14px;max-width:75ch}
+.chart-guide b{font-weight:600}
