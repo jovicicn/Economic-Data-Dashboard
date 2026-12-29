@@ -42,7 +42,6 @@ INDICATORS = [
          lambda: rolling_year_trillions(cached(("MTSDS133FMS", "lin")))),
         ("FYGFGDQ188S", "Debt held by the public, % of GDP", "%", "FRED FYGFGDQ188S", fred("FYGFGDQ188S")),
         ("T5YIFR", "5-year, 5-year forward inflation", "%", "FRED T5YIFR", fred("T5YIFR")),
-        ("BAMLC0A0CM", "Investment-grade credit spread", "%", "FRED BAMLC0A0CM", fred("BAMLC0A0CM")),
         ("IRLTLT01JPM156N", "Japan 10-year yield (monthly)", "%", "FRED IRLTLT01JPM156N", fred("IRLTLT01JPM156N")),
         ("DCOILWTICO", "WTI oil, $ per barrel", "", "FRED DCOILWTICO", fred("DCOILWTICO")),
     ]},
