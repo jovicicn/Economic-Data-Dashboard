@@ -16,7 +16,6 @@ SERIES = [
     ("MTSDS133FMS", "Federal surplus or deficit, 12-month total ($ trillions)", "lin", "tn"),
     ("FYGFGDQ188S", "Debt held by the public, % of GDP", "lin", "%"),
     ("T5YIFR", "5-year, 5-year forward inflation", "lin", "%"),
-    ("BAMLC0A0CM", "Investment-grade credit spread", "lin", "%"),
     ("IRLTLT01JPM156N", "Japan 10-year yield (monthly)", "lin", "%"),
     ("DCOILWTICO", "WTI oil, $ per barrel", "lin", ""),
 ]
