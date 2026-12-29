@@ -34,6 +34,9 @@ WTI = ("WTI_FIRST_PURCHASE", "WTI oil, price paid to US producers, $ per barrel 
 
 GAP_1Y, GAP_10Y, GAP_POLICY = spread(US1, CA1), spread(US10M, CA10M), spread(FED, BOC)
 
+# The ECB's own figures for the short gaps, the OECD's monthly averages for the long ones.
+DFR, EU2, DE10M, IT10M = agencies.ecb_deposit_rate, agencies.euro_2y, "OECD:DEU", "OECD:ITA"
+
 
 # Rates of change for the Macro momentum view.
 def pace(measure, key, *args):
@@ -113,6 +116,19 @@ INDICATORS = [
          f"calculated from New York Fed, Bank of Canada {BOC}", GAP_POLICY),
         WTI,
     ]},
+    {"id": "usdeur", "name": "USD/EUR", "title": "USD/EUR drivers", "series": [
+        ("USDEUR", "USD/EUR, euros per US dollar (target)", "", "calculated from Federal Reserve H.10", agency(agencies.usdeur)),
+        ("US_EU_2Y", "2-year yield gap, US minus euro area AAA (percentage points)", "", "calculated from US Treasury and ECB",
+         spread(US2, EU2)),
+        ("US_DE_10Y", "10-year yield gap, US minus Germany (percentage points, monthly)", "",
+         "calculated from OECD long-term interest rates", spread(US10M, DE10M)),
+        ("US_EU_POLICY", "Policy rate gap, Fed upper limit minus ECB deposit rate (percentage points)", "",
+         "calculated from New York Fed and ECB", spread(FED, DFR)),
+        ("US_EU_CORE", "Core inflation gap, US PCE minus euro area HICP (percentage points, monthly)", "",
+         "calculated from BEA and ECB", spread(agencies.core_pce_inflation, agencies.euro_core_inflation)),
+        ("IT_DE_10Y", "Italy-Germany 10-year yield gap (percentage points, monthly)", "",
+         "calculated from OECD long-term interest rates", spread(IT10M, DE10M)),
+    ]},
     {"id": "momentum", "name": "Macro momentum", "title": "Macro momentum", "series": [
         ("NET_LIQUIDITY", "Net liquidity ($ trillions, weekly)", "tn", "calculated from Federal Reserve H.4.1",
          agency(agencies.net_liquidity)),
@@ -142,7 +158,7 @@ INDICATORS = [
 ]
 
 
-DECIMALS = {"FXUSDCAD": 4, "PAYROLLS_ACCEL": 0}  # the page shows 2 decimals unless a series is listed here
+DECIMALS = {"FXUSDCAD": 4, "USDEUR": 4, "PAYROLLS_ACCEL": 0}  # the page shows 2 decimals unless a series is listed here
 
 
 def get_json(url):

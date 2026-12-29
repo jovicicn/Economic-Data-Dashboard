@@ -138,6 +138,32 @@ GUIDES = {
     "US_CA_POLICY": ("points",
                      "The top of the Fed's target range minus the Bank of Canada's policy rate.",
                      "A higher gap favors holding US dollars. Markets usually move before the decisions, so the 1-year gap tends to react first."),
+    "USDEUR": ("percent",
+               "How many euros one US dollar buys, quoted the same way round as USD/CAD. News reports usually quote the reverse, "
+               "EUR/USD: 0.93 here is about 1.07 there.",
+               "Up means the US dollar is getting stronger and the euro weaker. It often follows the interest rate gaps below. The Fed "
+               "publishes these daily rates once a week, so the latest one can be about a week old."),
+    "US_EU_2Y": ("points",
+                 "The US 2-year government yield minus the yield on the euro area's safest (AAA-rated) government bonds. It reflects "
+                 "where investors expect the two central banks to go.",
+                 "Above zero, US dollars earn more. A widening gap tends to lift USD/EUR and a narrowing one to lower it."),
+    "US_DE_10Y": ("points",
+                  "The US 10-year government yield minus Germany's, the usual benchmark for the euro area, one figure per month.",
+                  "A widening gap tends to support the US dollar. The exception is when US yields rise because investors worry about US "
+                  "debt or policy, which can weaken the dollar at the same time."),
+    "US_EU_POLICY": ("points",
+                     "The top of the Fed's target range minus the rate the European Central Bank pays banks on overnight deposits, its main policy rate.",
+                     "A higher gap favors holding US dollars. Markets usually move before the decisions, so the 2-year gap tends to react first. Spikes "
+                     "lasting a few days appear when both move in the same month but their changes start on different dates."),
+    "US_EU_CORE": ("points",
+                   "US inflation minus euro area inflation, both over 12 months and without food and energy. Each side uses the measure "
+                   "its central bank watches, and the two baskets differ somewhat.",
+                   "A widening gap argues for higher US rates compared with the euro area, which tends to lift USD/EUR at first. Over many "
+                   "years, higher inflation tends to weaken a currency instead."),
+    "IT_DE_10Y": ("points",
+                  "The extra yield Italy pays over Germany to borrow for 10 years, a common gauge of stress inside the euro area.",
+                  "A widening gap means investors are worried about weaker euro area governments, which tends to hurt the euro and lift "
+                  "USD/EUR. A narrow gap signals calm."),
     "NET_LIQUIDITY": ("percent",
                       "Everything the Fed owns, minus the cash the Treasury keeps at the Fed and the cash that money market funds park "
                       "there overnight. It is a rough gauge of money available to markets.",
