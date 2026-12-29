@@ -25,7 +25,7 @@ function chart(s){
   const p=s.points, v=p.map(d=>d[1]), lo=Math.min(...v), hi=Math.max(...v);
   const t=p.map(d=>Date.parse(d[0])), t0=t[0], span=(t[t.length-1]-t0)||1;
   const x=i=>50+(t[i]-t0)/span*440, y=n=>170-(n-lo)/((hi-lo)||1)*150;
-  const last=p[p.length-1], f=n=>(+n.toFixed(2))+s.suffix;
+  const last=p[p.length-1], f=n=>(+n.toFixed(s.decimals??2))+s.suffix;
   return `<section><h2>${s.title}</h2><p><b>${f(last[1])}</b> as of ${last[0]} (${s.source})</p>
   <svg viewBox="0 0 500 195" role="img" aria-label="${s.title} over time">
   <path d="M50 20H490M50 170H490" stroke="var(--rule)"/>

@@ -54,6 +54,9 @@ INDICATORS = [
 ]
 
 
+DECIMALS = {"DEXCAUS": 4}  # the page shows 2 decimals unless a series is listed here
+
+
 def get_json(url):
     for attempt in range(3):
         try:
@@ -110,6 +113,8 @@ def main():
         series = []
         for sid, title, suffix, source, fetch in ind["series"]:
             entry = {"id": sid, "title": title, "suffix": suffix, "source": source, "points": []}
+            if sid in DECIMALS:
+                entry["decimals"] = DECIMALS[sid]
             try:
                 entry["points"] = fetch()
                 if not entry["points"]:
