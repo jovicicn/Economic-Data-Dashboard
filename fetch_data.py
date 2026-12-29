@@ -168,7 +168,8 @@ GOLD = ("GOLD", "Gold, $ per ounce (monthly average)", "", WB, agency(commoditie
 SILVER = ("SILVER", "Silver, $ per ounce (monthly average)", "", WB, agency(commodities.silver))
 OIL = ("OIL_WTI", "Oil, WTI market price, $ per barrel (monthly average)", "", WB, agency(commodities.oil_wti))
 COPPER = ("COPPER", "Copper, $ per metric ton (monthly average)", "", WB, agency(commodities.copper))
-URANIUM = ("URANIUM", "Uranium, $ per pound (monthly)", "", "IMF, Primary Commodity Prices", agency(commodities.uranium))
+URANIUM = ("URANIUM", "Uranium price index (2023 average = 100, monthly)", "", "calculated from IMF Primary Commodity Prices",
+           agency(commodities.uranium))
 NATURAL_GAS = ("NATURAL_GAS", "US natural gas, $ per million BTU (monthly average)", "", WB, agency(commodities.natural_gas))
 WHEAT = ("WHEAT", "Wheat, US hard red winter, $ per metric ton (monthly average)", "", WB, agency(commodities.wheat))
 
