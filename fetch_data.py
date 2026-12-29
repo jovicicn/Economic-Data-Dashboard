@@ -1,12 +1,13 @@
-import csv, datetime, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import csv, datetime, io, json, sys, time, urllib.error, urllib.parse, urllib.request
 
-KEY = os.environ["FRED_API_KEY"]
-START = (datetime.date.today() - datetime.timedelta(days=5 * 365)).isoformat()
+import agencies
+
+START = agencies.START
 
 
 # Sources. Each returns a function that fetches [[date, value], ...], oldest first.
-def fred(sid, units="lin"):
-    return lambda: cached((sid, units))
+def agency(key):
+    return lambda: cached(key)
 
 
 def spread(a, b):
@@ -18,42 +19,60 @@ def spread(a, b):
 
 
 # Raw inputs that the spreads are built from.
-US1, FED = ("DGS1", "lin"), ("DFEDTARU", "lin")
+US1, US10, FED = agencies.treasury_1y, agencies.treasury_10y, agencies.fed_target_upper
 CA1, BOC = "TB.CDN.1Y.MID", "V39079"
 # The Bank of Canada also has 2- and 10-year bond yields (BD.CDN.*), but they belong to CanDeal and
 # may not be republished, so the short gap uses 1-year treasury bills and the long one the OECD's monthly yields.
 US10M, CA10M = "OECD:USA", "OECD:CAN"
 
+CREDIT_SPREAD = ("HQM_SPREAD", "High-quality corporate credit spread, 10-year, rated AAA to A (monthly)", "%",
+                 "calculated from US Treasury", agency(agencies.credit_spread))
+
+WTI = ("WTI_FIRST_PURCHASE", "WTI oil, price paid to US producers, $ per barrel (monthly)", "", "EIA F003048623",
+       agency(agencies.wti_first_purchase))
+
 # One entry per dashboard view. The first series is the headline chart, the rest are its drivers.
 # (series id, chart title, suffix, source label, fetcher)
 INDICATORS = [
     {"id": "us10y", "name": "US 10-year yield", "title": "US 10-year yield drivers", "series": [
-        ("DGS10", "10-year Treasury yield (target)", "%", "FRED DGS10", fred("DGS10")),
-        ("DGS2", "2-year Treasury yield", "%", "FRED DGS2", fred("DGS2")),
-        ("DFEDTARU", "Fed funds target, upper limit", "%", "FRED DFEDTARU", fred("DFEDTARU")),
-        ("PCEPILFE", "Core PCE inflation, year on year", "%", "FRED PCEPILFE", fred("PCEPILFE", "pc1")),
-        ("T10YIE", "10-year breakeven inflation", "%", "FRED T10YIE", fred("T10YIE")),
-        ("DFII10", "10-year real yield", "%", "FRED DFII10", fred("DFII10")),
-        ("THREEFYTP10", "10-year term premium", "%", "FRED THREEFYTP10", fred("THREEFYTP10")),
-        ("FYFSGDA188S", "Federal surplus or deficit, % of GDP (annual)", "%", "FRED FYFSGDA188S", fred("FYFSGDA188S")),
-        ("UNRATE", "Unemployment rate", "%", "FRED UNRATE", fred("UNRATE")),
-        ("PAYEMS", "Payrolls, monthly change (thousands)", "k", "FRED PAYEMS", fred("PAYEMS", "chg")),
-        ("MTSDS133FMS", "Federal surplus or deficit, 12-month total ($ trillions)", "tn", "FRED MTSDS133FMS",
-         lambda: rolling_year_trillions(cached(("MTSDS133FMS", "lin")))),
-        ("FYGFGDQ188S", "Debt held by the public, % of GDP", "%", "FRED FYGFGDQ188S", fred("FYGFGDQ188S")),
-        ("T5YIFR", "5-year, 5-year forward inflation", "%", "FRED T5YIFR", fred("T5YIFR")),
-        ("IRLTLT01JPM156N", "Japan 10-year yield (monthly)", "%", "FRED IRLTLT01JPM156N", fred("IRLTLT01JPM156N")),
-        ("DCOILWTICO", "WTI oil, $ per barrel", "", "FRED DCOILWTICO", fred("DCOILWTICO")),
+        ("DGS10", "10-year Treasury yield (target)", "%", "US Treasury", agency(US10)),
+        ("DGS2", "2-year Treasury yield", "%", "US Treasury", agency(agencies.treasury_2y)),
+        ("DFEDTARU", "Fed funds target, upper limit", "%", "New York Fed", agency(FED)),
+        ("PCEPILFE", "Core PCE inflation, year on year", "%", "calculated from BEA", agency(agencies.core_pce_inflation)),
+        ("T10YIE", "10-year breakeven inflation", "%", "calculated from US Treasury", agency(agencies.breakeven_10y)),
+        ("DFII10", "10-year real yield", "%", "US Treasury", agency(agencies.real_10y)),
+        ("THREEFYTP10", "10-year term premium", "%", "Federal Reserve Board", agency(agencies.term_premium_10y)),
+        ("FYFSGDA188S", "Federal surplus or deficit, % of GDP (fiscal years)", "%", "calculated from US Treasury and BEA",
+         agency(agencies.budget_balance_pct_gdp)),
+        ("UNRATE", "Unemployment rate", "%", "BLS LNS14000000", agency(agencies.unemployment)),
+        ("PAYEMS", "Payrolls, monthly change (thousands)", "k", "calculated from BLS CES0000000001", agency(agencies.payrolls_change)),
+        ("MTSDS133FMS", "Federal surplus or deficit, 12-month total ($ trillions)", "tn", "calculated from US Treasury",
+         agency(agencies.budget_balance_12m)),
+        ("FYGFGDQ188S", "Debt held by the public, % of GDP", "%", "calculated from US Treasury and BEA",
+         agency(agencies.public_debt_pct_gdp)),
+        ("T5YIFR", "5-year, 5-year forward inflation", "%", "calculated from US Treasury", agency(agencies.forward_inflation_5y5y)),
+        CREDIT_SPREAD,
+        ("JGB10", "Japan 10-year yield", "%", "Japan Ministry of Finance", agency(agencies.japan_10y)),
+        WTI,
+    ]},
+    {"id": "equities", "name": "US equities", "title": "US equity market value and drivers", "series": [
+        ("NCBEILQ027S", "Market value of US nonfinancial corporate equities ($ trillions, quarterly)", "tn",
+         "Federal Reserve Z.1, LM103164105", agency(agencies.equity_market_value)),
+        ("CP", "Corporate profits after tax, annualized ($ trillions, quarterly)", "tn", "BEA A055RC",
+         agency(agencies.corporate_profits)),
+        CREDIT_SPREAD,
+        ("DGS10", "10-year Treasury yield", "%", "US Treasury", agency(US10)),
+        ("DFII10", "10-year real yield", "%", "US Treasury", agency(agencies.real_10y)),
     ]},
     {"id": "usdcad", "name": "USD/CAD", "title": "USD/CAD drivers", "series": [
-        ("FXUSDCAD", "USD/CAD, Canadian dollars per US dollar (target)", "", "Bank of Canada FXUSDCAD", lambda: cached("FXUSDCAD")),
+        ("FXUSDCAD", "USD/CAD, Canadian dollars per US dollar (target)", "", "Bank of Canada FXUSDCAD", agency("FXUSDCAD")),
         ("US_CA_1Y", "1-year yield gap, US minus Canada (percentage points)", "",
-         f"calculated from FRED DGS1, Bank of Canada {CA1}", spread(US1, CA1)),
+         f"calculated from US Treasury, Bank of Canada {CA1}", spread(US1, CA1)),
         ("US_CA_10Y", "10-year yield gap, US minus Canada (percentage points, monthly)", "",
          "calculated from OECD long-term interest rates", spread(US10M, CA10M)),
         ("US_CA_POLICY", "Policy rate gap, Fed upper limit minus Bank of Canada target (percentage points)", "",
-         f"calculated from FRED DFEDTARU, Bank of Canada {BOC}", spread(FED, BOC)),
-        ("DCOILWTICO", "WTI oil, $ per barrel", "", "FRED DCOILWTICO", fred("DCOILWTICO")),
+         f"calculated from New York Fed, Bank of Canada {BOC}", spread(FED, BOC)),
+        WTI,
     ]},
 ]
 
@@ -86,7 +105,7 @@ _cache = {}
 
 
 def cached(key):
-    """Points for a FRED (id, units) pair, "OECD:<country>" or a Bank of Canada id, fetched at most once per run."""
+    """Points for an agencies.py function, "OECD:<country>" or a Bank of Canada id, fetched at most once per run."""
     if key not in _cache:
         try:
             _cache[key] = download(key)
@@ -98,14 +117,8 @@ def cached(key):
 
 
 def download(key):
-    if isinstance(key, tuple):
-        sid, units = key
-        query = urllib.parse.urlencode({
-            "series_id": sid, "api_key": KEY, "file_type": "json",
-            "units": units, "observation_start": START,
-        })
-        rows = get_json("https://api.stlouisfed.org/fred/series/observations?" + query)["observations"]
-        return [[r["date"], float(r["value"])] for r in rows if r["value"] != "."]
+    if callable(key):
+        return key()
     if key.startswith("OECD:"):  # monthly 10-year government bond yield
         return download_oecd(key.removeprefix("OECD:"))
     rows = get_json(f"https://www.bankofcanada.ca/valet/observations/{key}/json?start_date={START}")["observations"]
@@ -117,12 +130,7 @@ def download_oecd(country):
     url = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/"
            f"{country}.M.IRLT.PA.....?startPeriod={START[:7]}&dimensionAtObservation=AllDimensions&format=csvfile")
     rows = csv.DictReader(io.StringIO(get_text(url)))
-    return sorted([r["TIME_PERIOD"] + "-01", float(r["OBS_VALUE"])] for r in rows if r["OBS_VALUE"])
-
-
-def rolling_year_trillions(points):
-    """Monthly $ millions -> rolling 12-month $ trillions."""
-    return [[points[i][0], sum(v for _, v in points[i - 11:i + 1]) / 1e6] for i in range(11, len(points))]
+    return sorted([agencies.month_end(*map(int, r["TIME_PERIOD"].split("-"))), float(r["OBS_VALUE"])] for r in rows if r["OBS_VALUE"])
 
 
 def main():

@@ -8,6 +8,7 @@
 body{margin:0 auto;max-width:1000px;padding:20px;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
 h1,h2{font-family:Georgia,serif;font-weight:400}
 p{margin:4px 0}
+footer{margin-top:40px;border-top:1px solid var(--rule);font-size:13px}footer h2{font-size:1rem;margin:10px 0 4px}footer a{color:var(--line)}
 nav{display:flex;flex-wrap:wrap;gap:8px}
 nav a{padding:6px 14px;border:1px solid var(--rule);border-radius:6px;color:var(--fg);text-decoration:none}
 nav a[aria-current]{background:var(--line);border-color:var(--line);color:var(--bg)}
@@ -17,6 +18,12 @@ nav a[aria-current]{background:var(--line);border-color:var(--line);color:var(--
 <h1 id="title">Economic data dashboard</h1>
 <p id="status">Loading data…</p>
 <div id="charts"></div>
+<footer>
+<h2>Sources</h2>
+<p>Each chart names its source. "Calculated from" marks figures this dashboard works out from an agency's data; the agencies have not reviewed or endorsed them.</p>
+<p>Fed funds target: data from the <a href="https://www.newyorkfed.org/markets/reference-rates/effr">Federal Reserve Bank of New York</a>, subject to its <a href="https://www.newyorkfed.org/privacy/termsofuse">Terms of Use</a>. The New York Fed is not responsible for publication of the data by this dashboard, does not sanction or endorse any particular republication, and has no liability for your use.</p>
+<p>Japan 10-year yield: <a href="https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/index.htm">Ministry of Finance, Japan</a>, under the <a href="https://www.digital.go.jp/en/resources/open_data/public_data_license_v1.0">Public Data License 1.0</a>. This dashboard selects the 10-year column.</p>
+</footer>
 <script src="charts.js"></script>
 <script>
 const charts=createCharts(document.getElementById("charts"));
