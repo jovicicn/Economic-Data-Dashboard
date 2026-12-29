@@ -18,12 +18,27 @@ nav a[aria-current]{background:var(--line);border-color:var(--line);color:var(--
 /* Without its own color-scheme, the browser paints the frame white in dark mode. */
 .tradingview-widget-container{margin-top:8px}.tradingview-widget-container iframe{color-scheme:light}
 .tradingview-widget-copyright{font-size:13px;line-height:30px;text-align:center}.tradingview-widget-copyright a{color:var(--line)}
+#momentum{margin-bottom:28px}#momentum h2{font-size:1.2rem;margin:22px 0 0}#momentum[hidden]{display:none}
+#momentum .scroll{overflow-x:auto;margin-top:8px}
+#momentum table{border-collapse:collapse;width:100%;font-size:14px}
+#momentum th,#momentum td{text-align:left;vertical-align:top;padding:7px 14px 7px 0;border-bottom:1px solid var(--rule)}
+#momentum thead th{font-size:12px;font-weight:400;color:var(--muted)}#momentum tbody th{font-weight:600}
+#momentum .group th{padding-top:14px;font:italic 1rem Georgia,serif}
+#momentum small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+#momentum b{font-weight:600;white-space:nowrap}#momentum .turn{color:var(--overlay)}
+#momentum td{font-variant-numeric:tabular-nums}#momentum td:last-child{white-space:nowrap}
+#momentum dl{margin:10px 0 0;font-size:14px;max-width:80ch}#momentum dt{font-weight:600}#momentum dd{margin:0 0 6px}
+@media(max-width:560px){#momentum .scroll{overflow:visible}#momentum thead{display:none}
+#momentum tr{display:block;padding:8px 0;border-bottom:1px solid var(--rule)}#momentum .group{border:0;padding-bottom:0}
+#momentum tbody th,#momentum td{display:block;border:0;padding:1px 0}
+#momentum td[data-label]::before{content:attr(data-label) ": ";color:var(--muted)}#momentum small{display:inline;margin-left:6px}}
 </style>
 <link rel="stylesheet" href="charts.css"></head><body>
 <nav id="switcher" aria-label="Indicator"></nav>
 <h1 id="title">Economic data dashboard</h1>
 <p id="status">Loading data…</p>
 <div id="prices" hidden></div>
+<div id="momentum" hidden></div>
 <div id="charts"></div>
 <footer>
 <h2>Sources</h2>
@@ -66,6 +81,55 @@ function showPrices(on){
     holder.appendChild(script);
   }
 }
+// The Macro momentum tables. momentum.py works out every figure and label; the rules below describe what it does.
+const momentum=document.getElementById("momentum");
+function showMomentum(tables){
+  momentum.hidden=!tables;
+  if(!tables||momentum.children.length)return;
+  const node=(parent,tag,text,cls)=>{const e=parent.appendChild(document.createElement(tag));if(text)e.textContent=text;if(cls)e.className=cls;return e};
+  const table=(title,heads,rows,fill)=>{
+    node(momentum,"h2",title);
+    const t=node(node(momentum,"div","","scroll"),"table"),head=node(node(t,"thead"),"tr"),body=node(t,"tbody");
+    for(const h of heads)node(head,"th",h).scope="col";
+    let group;
+    for(const r of rows){
+      if(r.group&&r.group!==group){const g=node(node(body,"tr","","group"),"th",group=r.group);g.colSpan=heads.length;g.scope="rowgroup"}
+      const tr=node(body,"tr"),name=node(tr,"th",r.name||r.price);
+      name.scope="row";
+      if(r.error){const td=node(tr,"td",(r.driver?r.driver+": ":"")+"Not available in the latest update");td.colSpan=heads.length-1;continue}
+      let i=0;
+      fill(r,(text,note,strong)=>{
+        const td=node(tr,"td",strong?"":text);
+        td.dataset.label=heads[++i];
+        if(strong)node(td,"b",text,/^(Turning|Diverging)/.test(text)?"turn":"");
+        if(note)node(td,"small",note);
+      });
+    }
+  };
+  const rules=items=>{const dl=node(momentum,"dl");for(const [name,text] of items){node(dl,"dt",name);node(dl,"dd",text)}};
+  table("What is speeding up, slowing down or turning",["Measure","Signal","Recent pace","Compared with","Steady if within","Data to"],tables.signals,(r,cell)=>{
+    cell(r.signal,r.direction,true);cell(r.recent,r.recentLabel);cell(r.earlier,r.earlierLabel);cell(r.steady);cell(r.date)});
+  rules([
+    ["Accelerating","Moving in the same direction as the comparison pace, but faster. Something falling faster is also accelerating."],
+    ["Slowing","Still moving in the same direction, but less quickly, or stopped."],
+    ["Turning up or down","The recent pace has switched direction from the comparison pace."],
+    ["Steady","The two paces differ by less than the amount in the \"Steady if within\" column. Those amounts are judgment calls, set so that roughly 10% to 40% of comparisons over the past five years count as steady."],
+  ]);
+  table("Price action",["Price","Trend","3-month signal","From 50-day avg","From 200-day avg","3-month change","12-month change","Data to"],tables.prices,(r,cell)=>{
+    cell(r.trend,"at "+r.last,true);cell(r.signal,"3 months earlier: "+r.earlier3,true);cell(r.from50);cell(r.from200);cell(r.change3);cell(r.change12);cell(r.date)});
+  rules([
+    ["Uptrend","The price is above its 50-day average, and that is above its 200-day average. A downtrend is the reverse, and anything else is mixed."],
+    ["3-month signal","The same rules as the first table, comparing the latest 3-month change with the one 3 months earlier. Steady is within 0.15 percentage points for the 10-year yield and 1 percentage point for USD/CAD."],
+    ["Not covered","The S&P 500 and Nasdaq, because their owners do not allow their prices to be used in calculations here. Their charts are in the US equities view."],
+  ]);
+  table("Do the drivers agree with the price?",["Price","Driver","Flag","Price, 3 months","Driver, 3 months","Data to"],tables.pairs,(r,cell)=>{
+    cell(r.driver);cell(r.flag,"",true);cell(r.priceMove);cell(r.driverMove);cell(r.date)});
+  rules([
+    ["Diverging","The price and the driver moved in opposite directions over the 3 months to the date shown. Each of these drivers normally moves the price the same way, so either the price or the driver may have to catch up."],
+    ["Confirming","They moved in the same direction."],
+    ["No clear move","At least one of them barely moved: under 0.10 percentage points for a yield or gap, or under 0.75% for USD/CAD."],
+  ]);
+}
 fetch("data.json",{cache:"no-store"})
   .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
   .then(d=>{
@@ -77,6 +141,7 @@ fetch("data.json",{cache:"no-store"})
       document.getElementById("switcher").innerHTML=d.indicators.map(i=>
         `<a href="#${i.id}"${i===cur?' aria-current="page"':""}>${i.name}</a>`).join("");
       showPrices(cur.id==="equities");
+      showMomentum(cur.tables);
       charts.show(cur.series);
     };
     addEventListener("hashchange",show);show();

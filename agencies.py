@@ -3,9 +3,10 @@
 Each public function returns [[date, value], ...], oldest first. Quarterly, monthly and fiscal-year
 figures are dated at the end of the period they cover. Downloads that several series share happen once per run.
 """
-import calendar, csv, datetime, functools, io, json, os, time, urllib.error, urllib.parse, urllib.request, zipfile
+import calendar, csv, datetime, functools, io, json, os, re, time, urllib.error, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 
+import pypdf  # the Labor Department's latest jobless claims are only in a PDF
 import xlrd  # the Treasury and the EIA publish some series only as old-style Excel files
 
 TODAY = datetime.date.today()
@@ -14,11 +15,13 @@ FIRST_YEAR = int(START[:4])
 MONTHS = {name: n for n, name in enumerate(calendar.month_name) if name}
 
 
-def get(url, body=None):
+def get(url, body=None, form=None):
     headers = {"User-Agent": "economic-data-dashboard/1.0", "Accept": "*/*"}  # the EIA refuses requests without these
     if body is not None:
         body = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
+    if form is not None:
+        body = urllib.parse.urlencode(form).encode()
     for attempt in range(3):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=120) as response:
@@ -235,6 +238,11 @@ def core_pce_inflation():
                   for (y, m), v in index.items() if (y - 1, m) in index)
 
 
+def core_pce_index():
+    """Price level, from two years before the charts start so that 12-month rates cover all of them."""
+    return sorted([month_end(y, m), v] for (y, m), v in _nipa("M")["DPCCRG"].items() if y >= FIRST_YEAR - 2)
+
+
 # Bureau of Labor Statistics
 
 @functools.cache
@@ -262,6 +270,80 @@ def payrolls_change():
     jobs = _bls()["CES0000000001"]
     before = lambda y, m: (y, m - 1) if m > 1 else (y - 1, 12)
     return recent((month_end(*k), v - jobs[before(*k)]) for k, v in jobs.items() if before(*k) in jobs)
+
+
+# Census Bureau
+
+def _census(program, category, measure):
+    """Seasonally adjusted US figures, by month. The file is several small tables one after the other, each with a
+    heading line, a line of column names and then rows. The last one, DATA, refers to the others by number."""
+    archive = zipfile.ZipFile(io.BytesIO(get(f"https://www.census.gov/econ_getzippedfile/?programCode={program}")))
+    text = archive.read(f"{program}-mf.csv").decode("utf-8-sig")
+    tables, table = {}, None
+    for row in csv.reader(io.StringIO(text)):
+        if len(row) == 1 and row[0].isupper():
+            table = tables[row[0]] = []
+        elif row and table is not None:
+            table.append(row)
+    number = lambda name, code: next(r[0] for r in tables[name] if r[1] == code)
+    wanted = {"cat_idx": number("CATEGORIES", category), "dt_idx": number("DATA TYPES", measure),
+              "geo_idx": number("GEO LEVELS", "US"), "is_adj": "1"}
+    months = dict(tables["TIME PERIODS"])
+    columns, *rows = tables["DATA"]
+    points = []
+    for row in rows:
+        row = dict(zip(columns, row))
+        if all(row[k] == v for k, v in wanted.items()) and row.get("et_idx", "0") == "0":
+            month = datetime.datetime.strptime(months[row["per_idx"]], "%b-%Y")
+            try:
+                points.append([month_end(month.year, month.month), float(row["val"])])
+            except ValueError:  # "NA" and similar
+                continue
+    return points
+
+
+def building_permits():
+    """Thousands of homes, annual rate."""
+    return recent(_census("RESCONST", "APERMITS", "TOTAL"))
+
+
+def capital_goods_orders():
+    """Nondefense capital goods excluding aircraft, $ billions a month. From the advance report, which comes out first."""
+    return recent((d, round(v / 1e3, 3)) for d, v in _census("M3ADV", "NXA", "NO"))
+
+
+# Department of Labor
+
+def jobless_claims():
+    """Initial claims, seasonally adjusted, thousands, by week ending Saturday. The downloadable history runs about
+    a month behind, so the latest weeks come from the table in the weekly news release."""
+    form = {"level": "us", "final_yr": TODAY.year + 1, "strtdate": FIRST_YEAR, "enddate": TODAY.year, "filetype": "xml"}
+    root = ET.fromstring(get("https://oui.doleta.gov/unemploy/wkclaims/report.asp", form=form))
+    points = {}
+    for week in root.iter("week"):
+        value = (week.findtext("InitialClaims/SA") or "").replace(",", "").strip()
+        if value:  # weeks still to come are listed without a figure
+            m, d, y = week.findtext("weekEnded").split("/")
+            points[f"{y}-{m}-{d}"] = float(value) / 1e3
+    try:
+        points.update(_claims_release())
+    except Exception as e:  # late figures are better than none
+        print(f"::warning::jobless claims news release failed, using the older table: {type(e).__name__}: {e}")
+    return recent(points.items())
+
+
+def _claims_release():
+    """{week: thousands} for the past year, from a PDF. Its rows look like "December 19, 2026 181 0 184.50"."""
+    pages = pypdf.PdfReader(io.BytesIO(get("https://www.dol.gov/ui/data.pdf"))).pages
+    text = next(t for t in (page.extract_text() for page in pages) if "Seasonally Adjusted US Weekly UI Claims" in t)
+    weeks = {}
+    for month, day, year, claims in re.findall(r"^\s*([A-Z][a-z]+) (\d+), (\d{4})\s+([\d,]+)\s", text, re.M):
+        date = datetime.date(int(year), MONTHS[month], int(day))
+        if date.weekday() == 5:
+            weeks[date.isoformat()] = float(claims.replace(",", ""))
+    if len(weeks) < 40:
+        raise ValueError(f"found only {len(weeks)} weeks in the table")
+    return weeks
 
 
 # Federal Reserve
@@ -341,23 +423,43 @@ def net_buybacks():
     return recent((quarter_end(*k), round(-v / 1e3, 1)) for k, v in issuance.items())
 
 
-def fed_balance_sheet():
-    """Total assets of the Federal Reserve Banks each Wednesday, $ trillions. The file is large, so it is read as a stream."""
+# H.4.1 series, all Wednesday levels.
+FED_ASSETS, TREASURY_CASH, REVERSE_REPOS = "RESPPMA_N.WW", "RESPPLLDT_N.WW", "RESPPLLRD_N.WW"
+
+
+@functools.cache
+def _h41():
+    """{series: {date: $ millions}} for the series above. The file is large, so it is read as a stream."""
     archive = zipfile.ZipFile(io.BytesIO(get("https://www.federalreserve.gov/releases/h41/data/FRB_h41_xml.zip")))
-    points, inside = [], False
+    found, name = {}, None
     with archive.open("H41_data.xml") as f:
         for event, node in ET.iterparse(f, ("start", "end")):
             tag = node.tag.rpartition("}")[2]
-            if tag == "Series":
-                if event == "start":
-                    inside = node.get("SERIES_NAME") == "RESPPMA_N.WW"
-                elif inside:
+            if tag == "Series" and event == "start":
+                name = node.get("SERIES_NAME")
+                if name in (FED_ASSETS, TREASURY_CASH, REVERSE_REPOS):
+                    found[name] = {}
+            elif tag == "Series":
+                node.clear()
+                name = None
+                if len(found) == 3:
                     break
-                else:
-                    node.clear()
-            elif inside and tag == "Obs" and event == "end" and node.get("OBS_STATUS") == "A":
-                points.append([node.get("TIME_PERIOD"), round(float(node.get("OBS_VALUE")) / 1e6, 4)])
-    return recent(points)
+            elif name in found and tag == "Obs" and event == "end" and node.get("OBS_STATUS") == "A":
+                found[name][node.get("TIME_PERIOD")] = float(node.get("OBS_VALUE"))
+    return found
+
+
+def fed_balance_sheet():
+    """Total assets of the Federal Reserve Banks each Wednesday, $ trillions."""
+    return recent((d, round(v / 1e6, 4)) for d, v in _h41()[FED_ASSETS].items())
+
+
+def net_liquidity():
+    """Fed assets minus the Treasury's cash at the Fed and domestic reverse repos, $ trillions.
+    Reverse repos with foreign central banks are not subtracted, as is usual for this measure."""
+    cash, repos = _h41()[TREASURY_CASH], _h41()[REVERSE_REPOS]
+    return recent((d, round((v - cash[d] - repos[d]) / 1e6, 4))
+                  for d, v in _h41()[FED_ASSETS].items() if d in cash and d in repos)
 
 
 # Energy Information Administration

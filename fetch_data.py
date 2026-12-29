@@ -1,6 +1,6 @@
 import csv, datetime, io, json, sys, time, urllib.error, urllib.parse, urllib.request
 
-import agencies
+import agencies, momentum
 from guides import guide
 
 START = agencies.START
@@ -20,7 +20,7 @@ def spread(a, b):
 
 
 # Raw inputs that the spreads are built from.
-US1, US10, FED = agencies.treasury_1y, agencies.treasury_10y, agencies.fed_target_upper
+US1, US2, US10, FED = agencies.treasury_1y, agencies.treasury_2y, agencies.treasury_10y, agencies.fed_target_upper
 CA1, BOC = "TB.CDN.1Y.MID", "V39079"
 # The Bank of Canada also has 2- and 10-year bond yields (BD.CDN.*), but they belong to CanDeal and
 # may not be republished, so the short gap uses 1-year treasury bills and the long one the OECD's monthly yields.
@@ -32,13 +32,37 @@ CREDIT_SPREAD = ("HQM_SPREAD", "High-quality corporate credit spread, 10-year, r
 WTI = ("WTI_FIRST_PURCHASE", "WTI oil, price paid to US producers, $ per barrel (monthly)", "", "EIA F003048623",
        agency(agencies.wti_first_purchase))
 
+GAP_1Y, GAP_10Y, GAP_POLICY = spread(US1, CA1), spread(US10M, CA10M), spread(FED, BOC)
+
+
+# Rates of change for the Macro momentum view.
+def pace(measure, key, *args):
+    """A momentum.py measure of another series, such as pace(momentum.change, FED, 6)."""
+    return lambda: agencies.recent(measure(cached(key), *args))
+
+
+def acceleration(measure, key, short, long):
+    """The short-run pace minus the 12-month pace. Above zero means speeding up."""
+    return lambda: agencies.recent(momentum.minus(measure(cached(key), short), measure(cached(key), long)))
+
+
+# What the tables at the top of that view are worked out from.
+MOMENTUM_INPUTS = {
+    "net_liquidity": agency(agencies.net_liquidity), "fed": agency(FED), "us2": agency(US2), "us10": agency(US10),
+    "core_pce": agency(agencies.core_pce_index), "payrolls": agency(agencies.payrolls_change),
+    "profits": agency(agencies.corporate_profits), "permits": agency(agencies.building_permits),
+    "orders": agency(agencies.capital_goods_orders), "claims": agency(agencies.jobless_claims),
+    "usdcad": agency("FXUSDCAD"), "breakeven": agency(agencies.breakeven_10y), "japan10": agency(agencies.japan_10y),
+    "gap1": GAP_1Y, "gap10": GAP_10Y, "gap_policy": GAP_POLICY,
+}
+
 # One entry per dashboard view. The first series is the headline chart, the rest are its drivers.
 # (series id, chart title, suffix, source label, fetcher)
 # Give each new series an entry in guides.py too.
 INDICATORS = [
     {"id": "us10y", "name": "US 10-year yield", "title": "US 10-year yield drivers", "series": [
         ("DGS10", "10-year Treasury yield (target)", "%", "US Treasury", agency(US10)),
-        ("DGS2", "2-year Treasury yield", "%", "US Treasury", agency(agencies.treasury_2y)),
+        ("DGS2", "2-year Treasury yield", "%", "US Treasury", agency(US2)),
         ("DFEDTARU", "Fed funds target, upper limit", "%", "New York Fed", agency(FED)),
         ("PCEPILFE", "Core PCE inflation, year on year", "%", "calculated from BEA", agency(agencies.core_pce_inflation)),
         ("T10YIE", "10-year breakeven inflation", "%", "calculated from US Treasury", agency(agencies.breakeven_10y)),
@@ -82,17 +106,43 @@ INDICATORS = [
     {"id": "usdcad", "name": "USD/CAD", "title": "USD/CAD drivers", "series": [
         ("FXUSDCAD", "USD/CAD, Canadian dollars per US dollar (target)", "", "Bank of Canada FXUSDCAD", agency("FXUSDCAD")),
         ("US_CA_1Y", "1-year yield gap, US minus Canada (percentage points)", "",
-         f"calculated from US Treasury, Bank of Canada {CA1}", spread(US1, CA1)),
+         f"calculated from US Treasury, Bank of Canada {CA1}", GAP_1Y),
         ("US_CA_10Y", "10-year yield gap, US minus Canada (percentage points, monthly)", "",
-         "calculated from OECD long-term interest rates", spread(US10M, CA10M)),
+         "calculated from OECD long-term interest rates", GAP_10Y),
         ("US_CA_POLICY", "Policy rate gap, Fed upper limit minus Bank of Canada target (percentage points)", "",
-         f"calculated from New York Fed, Bank of Canada {BOC}", spread(FED, BOC)),
+         f"calculated from New York Fed, Bank of Canada {BOC}", GAP_POLICY),
         WTI,
     ]},
+    {"id": "momentum", "name": "Macro momentum", "title": "Macro momentum", "series": [
+        ("NET_LIQUIDITY", "Net liquidity ($ trillions, weekly)", "tn", "calculated from Federal Reserve H.4.1",
+         agency(agencies.net_liquidity)),
+        ("NET_LIQUIDITY_3M", "Net liquidity, 3-month change ($ trillions)", "tn", "calculated from Federal Reserve H.4.1",
+         pace(momentum.change, agencies.net_liquidity, 3)),
+        ("FED_6M", "Fed funds target, 6-month change (percentage points)", "", "calculated from New York Fed",
+         pace(momentum.change, FED, 6)),
+        ("US2_6M", "2-year Treasury yield, 6-month change (percentage points)", "", "calculated from US Treasury",
+         pace(momentum.change, US2, 6)),
+        ("CURVE", "Yield curve, 10-year minus 2-year (percentage points)", "", "calculated from US Treasury", spread(US10, US2)),
+        ("PCE_ACCEL", "Core PCE prices, 3-month annualized pace minus 12-month pace (percentage points)", "", "calculated from BEA",
+         acceleration(momentum.annualized, agencies.core_pce_index, 3, 12)),
+        ("PAYROLLS_ACCEL", "Payrolls, 3-month average gain minus 12-month average (thousands a month)", "k",
+         "calculated from BLS CES0000000001", acceleration(momentum.average, agencies.payrolls_change, 3, 12)),
+        ("PROFITS_ACCEL", "Corporate profits, latest quarter annualized minus 12-month pace (percentage points)", "",
+         "calculated from BEA A055RC", acceleration(momentum.annualized, agencies.corporate_profits, 3, 12)),
+        ("PERMITS", "Building permits, annual rate (thousands of homes, monthly)", "k", "US Census Bureau",
+         agency(agencies.building_permits)),
+        ("CORE_ORDERS", "Core capital goods orders ($ billions, monthly)", "bn", "US Census Bureau",
+         agency(agencies.capital_goods_orders)),
+        ("CLAIMS", "Initial jobless claims (thousands, weekly)", "k", "US Department of Labor", agency(agencies.jobless_claims)),
+        ("US10_FROM_200D", "10-year Treasury yield, distance from its 200-day average (percentage points)", "",
+         "calculated from US Treasury", pace(momentum.distance, US10, 200, False)),
+        ("USDCAD_FROM_200D", "USD/CAD, distance from its 200-day average", "%", "calculated from Bank of Canada FXUSDCAD",
+         pace(momentum.distance, "FXUSDCAD", 200, True)),
+    ], "tables": lambda: momentum.tables(lambda name: MOMENTUM_INPUTS[name]())},
 ]
 
 
-DECIMALS = {"FXUSDCAD": 4}  # the page shows 2 decimals unless a series is listed here
+DECIMALS = {"FXUSDCAD": 4, "PAYROLLS_ACCEL": 0}  # the page shows 2 decimals unless a series is listed here
 
 
 def get_json(url):
@@ -167,7 +217,10 @@ def main():
                 entry["error"] = True
                 print(f"::warning::{ind['id']}/{sid} failed: {type(e).__name__}: {e}")
             series.append(entry)
-        indicators.append({"id": ind["id"], "name": ind["name"], "title": ind["title"], "series": series})
+        view = {"id": ind["id"], "name": ind["name"], "title": ind["title"], "series": series}
+        if "tables" in ind:
+            view["tables"] = ind["tables"]()
+        indicators.append(view)
 
     print(f"{ok} series fetched, {failed} failed")
     if not ok:

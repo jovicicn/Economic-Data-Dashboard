@@ -138,6 +138,57 @@ GUIDES = {
     "US_CA_POLICY": ("points",
                      "The top of the Fed's target range minus the Bank of Canada's policy rate.",
                      "A higher gap favors holding US dollars. Markets usually move before the decisions, so the 1-year gap tends to react first."),
+    "NET_LIQUIDITY": ("percent",
+                      "Everything the Fed owns, minus the cash the Treasury keeps at the Fed and the cash that money market funds park "
+                      "there overnight. It is a rough gauge of money available to markets.",
+                      "Rising means more money that can flow into stocks and bonds. Falling means it is being drained. The link to "
+                      "prices is loose, and it leaves out bank lending and other central banks."),
+    "NET_LIQUIDITY_3M": ("amount",
+                         "How much net liquidity has grown or shrunk over the past three months.",
+                         "Above zero, money is being added. A line that climbs while still below zero means the drain is easing, "
+                         "which is often the first sign of a turn. Tax dates and debt limit fights also move it."),
+    "FED_6M": ("amount",
+               "How far the Fed has moved its policy rate over the past six months.",
+               "Above zero the Fed has been raising, below zero cutting. A move back toward zero means it is slowing down or pausing."),
+    "US2_6M": ("amount",
+               "How far the 2-year yield has moved over six months. It shows where investors think Fed policy is going.",
+               "It usually turns before the Fed does. A rise means markets expect tighter money, a fall means easier money."),
+    "CURVE": ("amount",
+              "The 10-year Treasury yield minus the 2-year yield.",
+              "Below zero (inverted) has often come before recessions. Rising is steepening, falling is flattening. Steepening because "
+              "the 2-year is dropping points to expected cuts, and because the 10-year is climbing to growth, inflation or debt worries."),
+    "PCE_ACCEL": ("amount",
+                  "Whether core inflation is running faster or slower lately than over the past year.",
+                  "Above zero, inflation is speeding up, which makes Fed cuts less likely. Below zero, it is cooling, even if the "
+                  "yearly rate still looks high."),
+    "PAYROLLS_ACCEL": ("amount",
+                       "Whether job growth over the past three months beats its average over the past year.",
+                       "Above zero, hiring is picking up. Below zero, it is losing steam. Recent months are often revised, so a small "
+                       "move can disappear."),
+    "PROFITS_ACCEL": ("amount",
+                      "Whether profits grew faster in the latest quarter than over the past year.",
+                      "Above zero, profit growth is picking up, which supports stocks. It is quarterly, late and jumpy, so treat one "
+                      "quarter as a hint and two as a signal."),
+    "PERMITS": ("percent",
+                "How many new homes builders got permission to start, shown at a yearly pace.",
+                "Housing reacts early to interest rates, so permits tend to turn before the wider economy. Look for several months "
+                "in the same direction."),
+    "CORE_ORDERS": ("percent",
+                    "New orders for business equipment, leaving out defense and aircraft because a few huge orders swamp the total. "
+                    "Prices are not adjusted for inflation.",
+                    "Rising orders mean companies are confident enough to invest, and output usually follows. A stall is an early warning."),
+    "CLAIMS": ("percent",
+               "How many people filed for unemployment benefits for the first time that week.",
+               "Up is bad news here: a steady climb is one of the earliest signs of a weakening job market. Single weeks jump "
+               "around holidays."),
+    "US10_FROM_200D": ("amount",
+                       "How far the 10-year yield is above or below its average of the past 200 trading days.",
+                       "Above zero, yields are in a rising trend, which means falling bond prices. A cross through zero suggests the "
+                       "trend is changing. A very large gap often shrinks."),
+    "USDCAD_FROM_200D": ("points",
+                         "How far USD/CAD is above or below its average of the past 200 trading days.",
+                         "Above zero, the US dollar is in a rising trend against the Canadian dollar. A cross through zero suggests the "
+                         "trend is changing. A very large gap often shrinks."),
 }
 
 
