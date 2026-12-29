@@ -25,7 +25,6 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python fetch_data.py
         env:
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
       - run: mkdir site && cp index.html charts.js charts.css data.json site/
       - uses: actions/upload-pages-artifact@v3

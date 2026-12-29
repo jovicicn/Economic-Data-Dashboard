@@ -1,16 +1,11 @@
-import datetime, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import csv, datetime, io, json, sys, time, urllib.error, urllib.parse, urllib.request
 
 import agencies
 
-KEY = os.environ.get("FRED_API_KEY", "")  # only the series still labelled FRED need it
 START = agencies.START
 
 
 # Sources. Each returns a function that fetches [[date, value], ...], oldest first.
-def fred(sid, units="lin"):
-    return lambda: cached((sid, units))
-
-
 def agency(key):
     return lambda: cached(key)
 
@@ -24,8 +19,11 @@ def spread(a, b):
 
 
 # Raw inputs that the spreads are built from.
-US2, US10, FED = agencies.treasury_2y, agencies.treasury_10y, agencies.fed_target_upper
-CA2, CA10, BOC = "BD.CDN.2YR.DQ.YLD", "BD.CDN.10YR.DQ.YLD", "V39079"
+US1, US10, FED = agencies.treasury_1y, agencies.treasury_10y, agencies.fed_target_upper
+CA1, BOC = "TB.CDN.1Y.MID", "V39079"
+# The Bank of Canada also has 2- and 10-year bond yields (BD.CDN.*), but they belong to CanDeal and
+# may not be republished, so the short gap uses 1-year treasury bills and the long one the OECD's monthly yields.
+US10M, CA10M = "OECD:USA", "OECD:CAN"
 
 CREDIT_SPREAD = ("HQM_SPREAD", "High-quality corporate credit spread, 10-year, rated AAA to A (monthly)", "%",
                  "calculated from US Treasury", agency(agencies.credit_spread))
@@ -38,7 +36,7 @@ WTI = ("WTI_FIRST_PURCHASE", "WTI oil, price paid to US producers, $ per barrel 
 INDICATORS = [
     {"id": "us10y", "name": "US 10-year yield", "title": "US 10-year yield drivers", "series": [
         ("DGS10", "10-year Treasury yield (target)", "%", "US Treasury", agency(US10)),
-        ("DGS2", "2-year Treasury yield", "%", "US Treasury", agency(US2)),
+        ("DGS2", "2-year Treasury yield", "%", "US Treasury", agency(agencies.treasury_2y)),
         ("DFEDTARU", "Fed funds target, upper limit", "%", "New York Fed", agency(FED)),
         ("PCEPILFE", "Core PCE inflation, year on year", "%", "calculated from BEA", agency(agencies.core_pce_inflation)),
         ("T10YIE", "10-year breakeven inflation", "%", "calculated from US Treasury", agency(agencies.breakeven_10y)),
@@ -67,25 +65,33 @@ INDICATORS = [
         ("DFII10", "10-year real yield", "%", "US Treasury", agency(agencies.real_10y)),
     ]},
     {"id": "usdcad", "name": "USD/CAD", "title": "USD/CAD drivers", "series": [
-        ("DEXCAUS", "USD/CAD, Canadian dollars per US dollar (target)", "", "FRED DEXCAUS", fred("DEXCAUS")),
-        ("US_CA_2Y", "2-year yield gap, US minus Canada (percentage points)", "", f"US Treasury, Bank of Canada {CA2}", spread(US2, CA2)),
-        ("US_CA_10Y", "10-year yield gap, US minus Canada (percentage points)", "", f"US Treasury, Bank of Canada {CA10}", spread(US10, CA10)),
+        ("FXUSDCAD", "USD/CAD, Canadian dollars per US dollar (target)", "", "Bank of Canada FXUSDCAD", agency("FXUSDCAD")),
+        ("US_CA_1Y", "1-year yield gap, US minus Canada (percentage points)", "",
+         f"calculated from US Treasury, Bank of Canada {CA1}", spread(US1, CA1)),
+        ("US_CA_10Y", "10-year yield gap, US minus Canada (percentage points, monthly)", "",
+         "calculated from OECD long-term interest rates", spread(US10M, CA10M)),
         ("US_CA_POLICY", "Policy rate gap, Fed upper limit minus Bank of Canada target (percentage points)", "",
-         f"New York Fed, Bank of Canada {BOC}", spread(FED, BOC)),
+         f"calculated from New York Fed, Bank of Canada {BOC}", spread(FED, BOC)),
         WTI,
     ]},
 ]
 
 
-DECIMALS = {"DEXCAUS": 4}  # the page shows 2 decimals unless a series is listed here
+DECIMALS = {"FXUSDCAD": 4}  # the page shows 2 decimals unless a series is listed here
 
 
 def get_json(url):
+    return json.loads(get_text(url))
+
+
+def get_text(url):
+    # The OECD refuses Python's default user agent, so say what this is.
+    request = urllib.request.Request(url, headers={"User-Agent": "dashboard-data-fetcher/1.0"})
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(url, timeout=30) as response:
-                return json.load(response)
-        except (OSError, ValueError) as e:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.read().decode("utf-8-sig")
+        except OSError as e:
             # A 4xx other than "too many requests" will not fix itself.
             permanent = isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code != 429
             if permanent or attempt == 2:
@@ -99,7 +105,7 @@ _cache = {}
 
 
 def cached(key):
-    """Points for an agencies.py function, a FRED (id, units) pair or a Bank of Canada id, fetched at most once per run."""
+    """Points for an agencies.py function, "OECD:<country>" or a Bank of Canada id, fetched at most once per run."""
     if key not in _cache:
         try:
             _cache[key] = download(key)
@@ -113,17 +119,18 @@ def cached(key):
 def download(key):
     if callable(key):
         return key()
-    if isinstance(key, tuple):
-        sid, units = key
-        query = urllib.parse.urlencode({
-            "series_id": sid, "api_key": KEY, "file_type": "json",
-            "units": units, "observation_start": START,
-        })
-        rows = get_json("https://api.stlouisfed.org/fred/series/observations?" + query)["observations"]
-        return [[r["date"], float(r["value"])] for r in rows if r["value"] != "."]
+    if key.startswith("OECD:"):  # monthly 10-year government bond yield
+        return download_oecd(key.removeprefix("OECD:"))
     rows = get_json(f"https://www.bankofcanada.ca/valet/observations/{key}/json?start_date={START}")["observations"]
     points = [[r["d"], float(r[key]["v"])] for r in rows if r.get(key, {}).get("v")]
     return sorted(points)
+
+
+def download_oecd(country):
+    url = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,4.0/"
+           f"{country}.M.IRLT.PA.....?startPeriod={START[:7]}&dimensionAtObservation=AllDimensions&format=csvfile")
+    rows = csv.DictReader(io.StringIO(get_text(url)))
+    return sorted([agencies.month_end(*map(int, r["TIME_PERIOD"].split("-"))), float(r["OBS_VALUE"])] for r in rows if r["OBS_VALUE"])
 
 
 def main():
