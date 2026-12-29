@@ -3,7 +3,7 @@
 Each public function returns [[date, value], ...], oldest first. Quarterly, monthly and fiscal-year
 figures are dated at the end of the period they cover. Downloads that several series share happen once per run.
 """
-import calendar, csv, datetime, functools, io, json, os, re, time, urllib.error, urllib.parse, urllib.request, zipfile
+import calendar, csv, datetime, functools, io, json, math, os, re, time, urllib.error, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 
 import pypdf  # the Labor Department's latest jobless claims are only in a PDF
@@ -354,6 +354,13 @@ def fed_target_upper():
     return recent((r["effectiveDate"], r["targetRateTo"]) for r in rows if r.get("targetRateTo") is not None)
 
 
+def usdeur():
+    """Euros per US dollar. The Fed's H.10 release quotes dollars per euro, so its figure is turned upside down."""
+    page = get("https://www.federalreserve.gov/releases/h10/hist/dat00_eu.htm").decode()
+    rows = re.findall(r"<th[^>]*>\s*(\d+-[A-Z]{3}-\d\d)\s*</th>\s*<td[^>]*>\s*([\d.]+)\s*</td>", page)  # holidays say "ND"
+    return recent((datetime.datetime.strptime(d, "%d-%b-%y").date().isoformat(), round(1 / float(v), 4)) for d, v in rows)
+
+
 def term_premium_10y():
     lines = get("https://www.federalreserve.gov/data/yield-curve-tables/feds200533.csv").decode().splitlines()
     header = next(i for i, line in enumerate(lines) if line.startswith("Date,"))
@@ -475,6 +482,30 @@ def wti_first_purchase():
         if date.ctype in (xlrd.XL_CELL_DATE, xlrd.XL_CELL_NUMBER) and price.ctype == xlrd.XL_CELL_NUMBER:
             points.append([month_end(*xlrd.xldate_as_tuple(date.value, book.datemode)[:2]), price.value])
     return recent(points)
+
+
+# European Central Bank
+
+def _ecb(key):
+    """[[date, value], ...] for a series key such as "FM.D.U2.EUR.4F.KR.DFR.LEV"."""
+    dataset, _, series = key.partition(".")
+    text = get(f"https://data-api.ecb.europa.eu/service/data/{dataset}/{series}?format=csvdata&startPeriod={START}").decode("utf-8-sig")
+    return recent((r["TIME_PERIOD"], float(r["OBS_VALUE"])) for r in csv.DictReader(io.StringIO(text)) if r["OBS_VALUE"])
+
+
+def ecb_deposit_rate():
+    return _ecb("FM.D.U2.EUR.4F.KR.DFR.LEV")
+
+
+def euro_core_inflation():
+    """Consumer prices excluding energy, food, alcohol and tobacco, percent change from a year earlier."""
+    return [[month_end(*map(int, d.split("-"))), v] for d, v in _ecb("HICP.M.U2.N.XEF000.4.ANR")]
+
+
+def euro_2y():
+    """2-year yield on AAA-rated euro area government bonds, from the ECB's yield curve. The ECB compounds
+    continuously and the US Treasury twice a year, so the figure is restated the Treasury's way."""
+    return [[d, round(200 * (math.exp(v / 200) - 1), 4)] for d, v in _ecb("YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y")]
 
 
 # Japan's Ministry of Finance
