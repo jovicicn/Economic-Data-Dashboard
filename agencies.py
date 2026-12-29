@@ -5,7 +5,7 @@ figures are dated at the end of the period they cover. Downloads that several se
 """
 import calendar, csv, datetime, functools, io, json, os, time, urllib.error, urllib.parse, urllib.request, zipfile
 
-import xlrd  # the Treasury publishes corporate bond yields only as an old-style Excel file
+import xlrd  # the Treasury and the EIA publish some series only as old-style Excel files
 
 TODAY = datetime.date.today()
 START = (TODAY - datetime.timedelta(days=5 * 365)).isoformat()
@@ -14,7 +14,7 @@ MONTHS = {name: n for n, name in enumerate(calendar.month_name) if name}
 
 
 def get(url, body=None):
-    headers = {"User-Agent": "economic-data-dashboard"}
+    headers = {"User-Agent": "economic-data-dashboard/1.0", "Accept": "*/*"}  # the EIA refuses requests without these
     if body is not None:
         body = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
@@ -59,6 +59,10 @@ def _curve(kind):
 
 def _yields(kind, maturity):
     return recent((d, row[maturity]) for d, row in _curve(kind).items() if maturity in row)
+
+
+def treasury_1y():
+    return _yields("daily_treasury_yield_curve", "1 YR")
 
 
 def treasury_2y():
@@ -264,6 +268,21 @@ def equity_market_value():
     # Dates look like 2026:Q3 and values are $ millions.
     return recent((quarter_end(int(r["date"][:4]), int(r["date"][-1])), round(float(r["LM103164105.Q"]) / 1e6, 4))
                   for r in rows if r["LM103164105.Q"] not in ("", "ND", "NA"))
+
+
+# Energy Information Administration
+
+def wti_first_purchase():
+    """Monthly average price US producers were paid, from the EIA's own survey (Form EIA-182).
+    The EIA's daily WTI spot price is Refinitiv data, so it is not used here."""
+    book = xlrd.open_workbook(file_contents=get("https://www.eia.gov/dnav/pet/hist_xls/F003048623m.xls"))
+    sheet = book.sheet_by_name("Data 1")
+    points = []
+    for i in range(sheet.nrows):
+        date, price = sheet.row(i)[:2]
+        if date.ctype in (xlrd.XL_CELL_DATE, xlrd.XL_CELL_NUMBER) and price.ctype == xlrd.XL_CELL_NUMBER:
+            points.append([month_end(*xlrd.xldate_as_tuple(date.value, book.datemode)[:2]), price.value])
+    return recent(points)
 
 
 # Japan's Ministry of Finance

@@ -30,6 +30,9 @@ CA2, CA10, BOC = "BD.CDN.2YR.DQ.YLD", "BD.CDN.10YR.DQ.YLD", "V39079"
 CREDIT_SPREAD = ("HQM_SPREAD", "High-quality corporate credit spread, 10-year, rated AAA to A (monthly)", "%",
                  "calculated from US Treasury", agency(agencies.credit_spread))
 
+WTI = ("WTI_FIRST_PURCHASE", "WTI oil, price paid to US producers, $ per barrel (monthly)", "", "EIA F003048623",
+       agency(agencies.wti_first_purchase))
+
 # One entry per dashboard view. The first series is the headline chart, the rest are its drivers.
 # (series id, chart title, suffix, source label, fetcher)
 INDICATORS = [
@@ -52,7 +55,7 @@ INDICATORS = [
         ("T5YIFR", "5-year, 5-year forward inflation", "%", "calculated from US Treasury", agency(agencies.forward_inflation_5y5y)),
         CREDIT_SPREAD,
         ("JGB10", "Japan 10-year yield", "%", "Japan Ministry of Finance", agency(agencies.japan_10y)),
-        ("DCOILWTICO", "WTI oil, $ per barrel", "", "FRED DCOILWTICO", fred("DCOILWTICO")),
+        WTI,
     ]},
     {"id": "equities", "name": "US equities", "title": "US equity market value and drivers", "series": [
         ("NCBEILQ027S", "Market value of US nonfinancial corporate equities ($ trillions, quarterly)", "tn",
@@ -69,7 +72,7 @@ INDICATORS = [
         ("US_CA_10Y", "10-year yield gap, US minus Canada (percentage points)", "", f"US Treasury, Bank of Canada {CA10}", spread(US10, CA10)),
         ("US_CA_POLICY", "Policy rate gap, Fed upper limit minus Bank of Canada target (percentage points)", "",
          f"New York Fed, Bank of Canada {BOC}", spread(FED, BOC)),
-        ("DCOILWTICO", "WTI oil, $ per barrel", "", "FRED DCOILWTICO", fred("DCOILWTICO")),
+        WTI,
     ]},
 ]
 
