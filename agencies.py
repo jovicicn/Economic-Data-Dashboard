@@ -499,7 +499,7 @@ def ecb_deposit_rate():
 
 def euro_core_inflation():
     """Consumer prices excluding energy, food, alcohol and tobacco, percent change from a year earlier."""
-    return [[month_end(*map(int, d.split("-"))), v] for d, v in _ecb("HICP.M.U2.N.XEF000.4.ANR")]
+    return [[month_end(*map(int, d.split("-"))), v] for d, v in _ecb("HICP.M.U2.N.XEF000.4D0.ANR")]
 
 
 def euro_2y():

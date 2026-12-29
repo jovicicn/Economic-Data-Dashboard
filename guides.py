@@ -140,7 +140,7 @@ GUIDES = {
                      "A higher gap favors holding US dollars. Markets usually move before the decisions, so the 1-year gap tends to react first."),
     "USDEUR": ("percent",
                "How many euros one US dollar buys, quoted the same way round as USD/CAD. News reports usually quote the reverse, "
-               "EUR/USD: 0.80 here is 1.25 there.",
+               "EUR/USD: 0.93 here is about 1.07 there.",
                "Up means the US dollar is getting stronger and the euro weaker. It often follows the interest rate gaps below. The Fed "
                "publishes these daily rates once a week, so the latest one can be about a week old."),
     "US_EU_2Y": ("points",
@@ -153,7 +153,8 @@ GUIDES = {
                   "debt or policy, which can weaken the dollar at the same time."),
     "US_EU_POLICY": ("points",
                      "The top of the Fed's target range minus the rate the European Central Bank pays banks on overnight deposits, its main policy rate.",
-                     "A higher gap favors holding US dollars. Markets usually move before the decisions, so the 2-year gap tends to react first."),
+                     "A higher gap favors holding US dollars. Markets usually move before the decisions, so the 2-year gap tends to react first. Spikes "
+                     "lasting a few days appear when both move in the same month but their changes start on different dates."),
     "US_EU_CORE": ("points",
                    "US inflation minus euro area inflation, both over 12 months and without food and energy. Each side uses the measure "
                    "its central bank watches, and the two baskets differ somewhat.",
