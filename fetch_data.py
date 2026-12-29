@@ -1,6 +1,6 @@
 import csv, datetime, io, json, sys, time, urllib.error, urllib.parse, urllib.request
 
-import agencies, momentum
+import agencies, commodities, momentum
 from guides import guide
 
 START = agencies.START
@@ -142,7 +142,81 @@ INDICATORS = [
 ]
 
 
-DECIMALS = {"FXUSDCAD": 4, "PAYROLLS_ACCEL": 0}  # the page shows 2 decimals unless a series is listed here
+# The commodities view: one page with every price, then a page for each commodity with what helps explain it.
+# "group" puts a page in the second row of links, under the view with that id.
+WB = "World Bank"
+GOLD = ("GOLD", "Gold, $ per ounce (monthly average)", "", WB, agency(commodities.gold))
+SILVER = ("SILVER", "Silver, $ per ounce (monthly average)", "", WB, agency(commodities.silver))
+OIL = ("OIL_WTI", "Oil, WTI market price, $ per barrel (monthly average)", "", WB, agency(commodities.oil_wti))
+COPPER = ("COPPER", "Copper, $ per metric ton (monthly average)", "", WB, agency(commodities.copper))
+URANIUM = ("URANIUM", "Uranium, $ per pound (monthly)", "", "IMF, Primary Commodity Prices", agency(commodities.uranium))
+NATURAL_GAS = ("NATURAL_GAS", "US natural gas, $ per million BTU (monthly average)", "", WB, agency(commodities.natural_gas))
+WHEAT = ("WHEAT", "Wheat, US hard red winter, $ per metric ton (monthly average)", "", WB, agency(commodities.wheat))
+
+DOLLAR = ("DOLLAR", "US dollar against trading partners' currencies (January 2006 = 100)", "", "Federal Reserve H.10",
+          agency(commodities.broad_dollar))
+REAL_YIELD = ("DFII10", "10-year real yield", "%", "US Treasury", agency(agencies.real_10y))
+
+INDICATORS += [
+    {"id": "commodities", "name": "Commodities", "title": "Commodity prices", "series": [
+        GOLD, SILVER, OIL, COPPER, URANIUM, NATURAL_GAS, WHEAT]},
+    {"id": "gold", "name": "Gold", "title": "Gold and its drivers", "group": "commodities", "series": [
+        GOLD, REAL_YIELD, DOLLAR,
+        ("T10YIE", "10-year breakeven inflation", "%", "calculated from US Treasury", agency(agencies.breakeven_10y)),
+        ("DFEDTARU", "Fed funds target, upper limit", "%", "New York Fed", agency(FED)),
+    ]},
+    {"id": "silver", "name": "Silver", "title": "Silver and its drivers", "group": "commodities", "series": [
+        SILVER,
+        ("GOLD_SILVER", "Gold-silver ratio, ounces of silver per ounce of gold (monthly)", "", "calculated from World Bank",
+         agency(commodities.gold_silver_ratio)),
+        COPPER, REAL_YIELD, DOLLAR,
+    ]},
+    {"id": "oil", "name": "Oil", "title": "Oil and its drivers", "group": "commodities", "series": [
+        OIL,
+        ("OIL_BRENT", "Oil, Brent market price, $ per barrel (monthly average)", "", WB, agency(commodities.oil_brent)),
+        ("CRUDE_STOCKS", "US commercial crude oil stocks (million barrels, weekly)", "", "EIA WCESTUS1",
+         agency(commodities.crude_stocks)),
+        ("CRUDE_OUTPUT", "US crude oil production (million barrels a day, weekly)", "", "EIA WCRFPUS2",
+         agency(commodities.crude_output)),
+        ("REAL_GDP", "Real GDP growth, year on year (quarterly)", "%", "BEA A191RO", agency(agencies.real_gdp_growth)),
+        DOLLAR,
+    ]},
+    {"id": "copper", "name": "Copper", "title": "Copper and its drivers", "group": "commodities", "series": [
+        COPPER,
+        ("COPPER_GOLD", "Copper-gold ratio, ounces of gold per metric ton of copper (monthly)", "", "calculated from World Bank",
+         agency(commodities.copper_gold_ratio)),
+        ("PERMITS", "Building permits, annual rate (thousands of homes, monthly)", "k", "US Census Bureau",
+         agency(agencies.building_permits)),
+        ("CORE_ORDERS", "Core capital goods orders ($ billions, monthly)", "bn", "US Census Bureau",
+         agency(agencies.capital_goods_orders)),
+        DOLLAR,
+    ]},
+    {"id": "uranium", "name": "Uranium", "title": "Uranium and its drivers", "group": "commodities", "series": [
+        URANIUM,
+        ("URANIUM_PAID", "Average uranium price US nuclear plants paid, $ per pound (yearly)", "", "EIA Uranium Marketing Annual Report",
+         agency(commodities.uranium_paid_by_plants)),
+        NATURAL_GAS,
+    ]},
+    {"id": "natural-gas", "name": "Natural gas", "title": "Natural gas and its drivers", "group": "commodities", "series": [
+        NATURAL_GAS,
+        ("GAS_STORAGE", "US gas in storage, compared with the 5-year average for the week", "%",
+         "calculated from EIA NW2_EPG0_SWO_R48_BCF", agency(commodities.gas_storage_gap)),
+        ("GAS_OUTPUT", "US natural gas production (billion cubic feet a day, monthly)", "", "calculated from EIA N9070US2",
+         agency(commodities.gas_output)),
+        ("LNG_EXPORTS", "US liquefied natural gas exports (billion cubic feet a day, monthly)", "", "calculated from EIA N9133US2",
+         agency(commodities.lng_exports)),
+        ("GAS_EUROPE", "European natural gas, $ per million BTU (monthly average)", "", WB, agency(commodities.natural_gas_europe)),
+    ]},
+    {"id": "wheat", "name": "Wheat", "title": "Wheat and its drivers", "group": "commodities", "series": [
+        WHEAT,
+        ("CORN", "Corn, $ per metric ton (monthly average)", "", WB, agency(commodities.corn)),
+        ("UREA", "Urea fertilizer, $ per metric ton (monthly average)", "", WB, agency(commodities.urea)),
+        OIL, DOLLAR,
+    ]},
+]
+
+
+DECIMALS = {"FXUSDCAD": 4, "PAYROLLS_ACCEL": 0, "GOLD": 0, "COPPER": 0, "GOLD_SILVER": 1, "CRUDE_STOCKS": 1}  # the page shows 2 decimals unless a series is listed here
 
 
 def get_json(url):
@@ -218,6 +292,8 @@ def main():
                 print(f"::warning::{ind['id']}/{sid} failed: {type(e).__name__}: {e}")
             series.append(entry)
         view = {"id": ind["id"], "name": ind["name"], "title": ind["title"], "series": series}
+        if "group" in ind:
+            view["group"] = ind["group"]
         if "tables" in ind:
             view["tables"] = ind["tables"]()
         indicators.append(view)
