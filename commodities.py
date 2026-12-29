@@ -109,15 +109,20 @@ def copper_gold_ratio():
 # International Monetary Fund
 
 def uranium():
-    """Monthly, $ per pound. Asks for this one series only: the IMF does not allow automated bulk downloads."""
+    """Monthly index, 2023 average = 100. Asks for this one series only: the IMF does not allow automated bulk downloads.
+
+    The IMF publishes dollars per pound, but not at the level others report. It matched the average of the UxC and TradeTech
+    spot prices (listed by Cameco) until August 2021, moved oddly for a few months, and has run about 19% below it since,
+    with no explanation from the IMF. The gap has held within a few points, so the changes are usable and the level is not."""
     text = get("https://api.imf.org/external/sdmx/2.1/data/IMF.RES,PCPS/G001.PURAN.USD.M"
-               f"?startPeriod={agencies.START[:7]}").decode("utf-8-sig")
-    points = []
+               f"?startPeriod={min(agencies.START[:7], '2023-01')}").decode("utf-8-sig")
+    prices = {}
     for node in ET.fromstring(text).iter():
         month = re.fullmatch(r"(\d{4})-M?(\d\d)", node.get("TIME_PERIOD", ""))
         if month and node.get("OBS_VALUE") not in (None, "", "NaN"):
-            points.append([month_end(int(month[1]), int(month[2])), round(float(node.get("OBS_VALUE")), 2)])
-    return recent(points)
+            prices[int(month[1]), int(month[2])] = float(node.get("OBS_VALUE"))
+    base = sum(prices[2023, m] for m in range(1, 13)) / 12
+    return recent((month_end(*k), round(v / base * 100, 1)) for k, v in prices.items())
 
 
 # Energy Information Administration

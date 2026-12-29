@@ -239,9 +239,9 @@ GUIDES = {
                       "What a metric ton of copper costs. It stands in here for industrial demand, which silver also depends on.",
                       "Silver rising along with copper points to factory demand. Silver rising with gold alone points to demand for safety."),
     "URANIUM": ("percent",
-                "The price of a pound of uranium concentrate, the raw material for nuclear fuel, as reported by the IMF.",
-                "Few deals happen at the market price, so it can sit still and then jump. Most fuel is bought years ahead, so "
-                "higher prices reach power plants slowly."),
+                "How the price of uranium concentrate, the raw material for nuclear fuel, has moved. 150 means 50% above the 2023 average.",
+                "It is an index because the IMF's dollar price runs about a fifth below what the industry reports, though the two "
+                "move together. Few deals happen at the market price, so it can sit still and then jump."),
     "NATURAL_GAS": ("percent",
                     "The price of natural gas at Henry Hub in Louisiana, the US benchmark, averaged over the month.",
                     "Weather drives it, through heating in winter and cooling in summer. It feeds into power bills and fertilizer "
@@ -303,8 +303,8 @@ GUIDES = {
                            "Machinery and electrical equipment contain copper, so rising orders point to stronger demand."),
     "URANIUM_PAID": ("percent",
                      "What US nuclear plants paid on average for the uranium delivered that year, mostly under long-term contracts.",
-                     "It follows the market price with a delay of years. A market price well above it suggests fuel costs still "
-                     "have further to rise."),
+                     "Most fuel is bought years ahead, so this follows the market with a long delay. A climb in the market price "
+                     "points to higher costs for plants later."),
     "GAS_STORAGE": ("points",
                     "How far US gas in storage is above or below the average for the same week of the past five years.",
                     "Above zero, there is more gas than usual, which tends to push prices down. Below zero, supply is tight, and a "
