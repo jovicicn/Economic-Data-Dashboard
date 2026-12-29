@@ -1,37 +1,39 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>US 10-year yield drivers</title>
+<title>Economic data dashboard</title>
 <style>
 :root{color-scheme:light dark;--bg:#f3f6f8;--fg:#14283a;--line:#14568c;--rule:#c5d1da}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1d29;--fg:#e4edf3;--line:#72b7ee;--rule:#30485b}}
 body{margin:0 auto;max-width:1000px;padding:20px;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
-h1,h2{font-family:Georgia,serif;font-weight:400}h2{font-size:1.05rem;margin:0}
-#charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
-#charts section{border-top:1px solid var(--rule);padding-top:10px}
-#charts section:first-child{grid-column:1/-1}
-svg{width:100%;height:auto;font-size:12px;fill:var(--fg)}p{margin:4px 0}
-</style></head><body>
-<h1>US 10-year yield drivers</h1>
+h1,h2{font-family:Georgia,serif;font-weight:400}
+p{margin:4px 0}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{padding:6px 14px;border:1px solid var(--rule);border-radius:6px;color:var(--fg);text-decoration:none}
+nav a[aria-current]{background:var(--line);border-color:var(--line);color:var(--bg)}
+</style>
+<link rel="stylesheet" href="charts.css"></head><body>
+<nav id="switcher" aria-label="Indicator"></nav>
+<h1 id="title">Economic data dashboard</h1>
 <p id="status">Loading data…</p>
 <div id="charts"></div>
+<script src="charts.js"></script>
 <script>
-function chart(s){
-  const p=s.points, v=p.map(d=>d[1]), lo=Math.min(...v), hi=Math.max(...v);
-  const t=p.map(d=>Date.parse(d[0])), t0=t[0], span=(t[t.length-1]-t0)||1;
-  const x=i=>50+(t[i]-t0)/span*440, y=n=>170-(n-lo)/((hi-lo)||1)*150;
-  const last=p[p.length-1], f=n=>(+n.toFixed(2))+s.suffix;
-  return `<section><h2>${s.title}</h2><p><b>${f(last[1])}</b> as of ${last[0]} (FRED ${s.id})</p>
-  <svg viewBox="0 0 500 195" role="img" aria-label="${s.title} over time">
-  <path d="M50 20H490M50 170H490" stroke="var(--rule)"/>
-  <text x="0" y="24">${f(hi)}</text><text x="0" y="174">${f(lo)}</text>
-  <polyline fill="none" stroke="var(--line)" stroke-width="2" points="${v.map((n,i)=>x(i)+","+y(n)).join(" ")}"/>
-  <text x="50" y="190">${p[0][0]}</text><text x="490" y="190" text-anchor="end">${last[0]}</text>
-  </svg></section>`;
-}
+const charts=createCharts(document.getElementById("charts"));
 const status=document.getElementById("status");
 fetch("data.json",{cache:"no-store"})
   .then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})
-  .then(d=>{status.textContent="Data fetched "+d.updated;document.getElementById("charts").innerHTML=d.series.map(chart).join("")})
+  .then(d=>{
+    status.textContent="Data fetched "+d.updated;
+    // The view is in the URL hash, so each indicator can be linked to directly.
+    const show=()=>{
+      const cur=d.indicators.find(i=>"#"+i.id===location.hash)||d.indicators[0];
+      document.title=document.getElementById("title").textContent=cur.title;
+      document.getElementById("switcher").innerHTML=d.indicators.map(i=>
+        `<a href="#${i.id}"${i===cur?' aria-current="page"':""}>${i.name}</a>`).join("");
+      charts.show(cur.series);
+    };
+    addEventListener("hashchange",show);show();
+  })
   .catch(()=>{status.textContent="Could not load data.json. Check that the latest workflow run succeeded."});
 </script></body></html>
